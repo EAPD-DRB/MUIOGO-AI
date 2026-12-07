@@ -32,6 +32,11 @@ them first; these rules still hold inside them.
   timings meaningless and can look like a stall.
 - **Record with every result** the repo, branch and commit, the ogcore version, the script, any
   parameter changed and whether it ran online.
+- **Before a rerun after a small change,** state the effect you expect from the numbers that moved;
+  often it shows the run is not needed.
+- **Wait on a run by its process id,** recorded at launch (`echo $! > run.pid`, then poll with
+  `kill -0`), not by a name pattern: `pgrep -f <script>` can match the waiting shell's own command
+  line and never end.
 
 When it is tempting to step off this path:
 

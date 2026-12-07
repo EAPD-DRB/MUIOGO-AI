@@ -18,6 +18,8 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - og-country-calibration/references/macro-open-economy.md
 - og-country-calibration/references/taxes-informality.md
 - og-country-calibration/references/households-demographics.md
+- og-multi-industry-calibration/references/data.md
+- og-multi-industry-calibration/references/structure.md
 - og-multi-industry-calibration/references/inputs.md
 - og-multi-industry-calibration/references/alignment.md
 
@@ -116,7 +118,18 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   [initial files commit eec58c4](https://github.com/PSLmodels/OG-BRA/commit/eec58c4397e61b9c41899ef15427e3385d181dcc).
 - **When:** 2026-06; unchanged at abd25de (2026-08).
 
-## og-multi-industry-calibration/references/inputs.md
+## og-multi-industry-calibration/references/data.md
+
+### Choosing the table: a research SAM misplaced mining
+
+- **Lesson:** (data.md, Choosing the table, Warnings) a research SAM can misplace an industry that
+  tables built closer to the official data resolve.
+- **What happened:** in IBGE's input-output series mining is 2.7% of value added, against 0.8% in
+  the IFPRI SAM, which did not resolve petroleum extraction.
+- **Evidence:** [data_prep/multi_industry/README.md, line 40](https://github.com/PSLmodels/OG-BRA/blob/73e07f98dd63a4b8d1a42f538f0407a7a14a1433/data_prep/multi_industry/README.md#L40).
+- **When:** 2026-07.
+
+## og-multi-industry-calibration/references/structure.md
 
 ### Defining industries and goods: real estate folded in, M=10 to M=9
 
@@ -156,6 +169,8 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   [CODE_ASSESSMENT.md line 73](https://github.com/PSLmodels/OG-BRA/blob/73e07f98dd63a4b8d1a42f538f0407a7a14a1433/data_prep/multi_industry/CODE_ASSESSMENT.md#L73);
   [PR #10](https://github.com/PSLmodels/OG-BRA/pull/10).
 - **When:** 2026-07.
+
+## og-multi-industry-calibration/references/inputs.md
 
 ### gamma_m: the mixed-income split, phi = 0.428
 
@@ -253,6 +268,25 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - **Evidence:** [firms.md line 106](https://github.com/PSLmodels/OG-BRA/blob/73e07f98dd63a4b8d1a42f538f0407a7a14a1433/docs/book/content/calibration/firms.md#L106);
   [PR #11 CHANGELOG](https://github.com/PSLmodels/OG-BRA/blob/50144b53174cb03af88048cf973c386887ddc9db/CHANGELOG.md);
   [PR #10](https://github.com/PSLmodels/OG-BRA/pull/10), [PR #11](https://github.com/PSLmodels/OG-BRA/pull/11).
+- **When:** 2026-07.
+
+### io_matrix: tracing moved food off manufacturing
+
+- **Lesson:** (inputs.md, The consumption-to-industry map, Warnings) the naive direct-use matrix
+  puts most goods on manufacturing; trace value added through the supply chain.
+- **What happened:** direct use booked 73% of food spending to manufacturing. Traced, food's value
+  added is 31% agriculture, 22% trade and transport and 28% manufacturing; the electricity good is
+  72% electricity-industry value added.
+- **Evidence:** [firms.md, line 66 and table](https://github.com/PSLmodels/OG-BRA/blob/73e07f98dd63a4b8d1a42f538f0407a7a14a1433/docs/book/content/calibration/firms.md#L66-L71).
+- **When:** 2026-07.
+
+### Employment: the table's occupations row
+
+- **Lesson:** (inputs.md, Employment by industry, rung 4) with nothing better, use the table's
+  labour rows or occupations.
+- **What happened:** `L_m` is the input-output table's occupations row (104.3 million jobs in
+  2018), a head count measured separately from the factor payments.
+- **Evidence:** [firms.md, line 84](https://github.com/PSLmodels/OG-BRA/blob/73e07f98dd63a4b8d1a42f538f0407a7a14a1433/docs/book/content/calibration/firms.md#L84).
 - **When:** 2026-07.
 
 ## og-multi-industry-calibration/references/alignment.md

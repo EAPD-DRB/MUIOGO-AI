@@ -24,6 +24,8 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - og-country-calibration/references/fiscal-consistency.md
 - og-country-calibration/references/taxes-informality.md
 - og-country-calibration/references/calibration-pr.md
+- og-multi-industry-calibration/references/data.md
+- og-multi-industry-calibration/references/structure.md
 - og-multi-industry-calibration/references/inputs.md
 - og-multi-industry-calibration/references/alignment.md
 - og-solver-diagnosis/references/failure-taxonomy.md
@@ -235,32 +237,7 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   [ogzaf/constants.py at a143ee7](https://github.com/EAPD-DRB/OG-ZAF/blob/a143ee713cf501512f7fd0c255154fee39d7cea3/ogzaf/constants.py).
 - **When:** 2026-07.
 
-## og-multi-industry-calibration/references/inputs.md
-
-### Finding the data: make-matrix structure (also PHL)
-
-- **Lesson:** check whether the make matrix is diagonal or rectangular (off-diagonal share, producers
-  per commodity), because it decides the `io_matrix` algebra.
-- **What happened:** the 2019 SASAM has a rectangular make, 61 activities × 108 commodities, so ZAF
-  uses the full industry-technology make/use algebra rather than PHL's diagonal shortcut (PHL's
-  off-diagonal share is exactly 0). The original skill text records that the median commodity has
-  more than one producer. That median was not recomputed for this file: only the 2015 SASAM is
-  local, and the 2019 file is read from `EAPD-DRB/SAM-files` at run time.
-- **Evidence:** [OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) ("rectangular make
-  matrix (61 activities × 108 commodities)");
-  [ogzaf/input_output.py at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/input_output.py);
-  Model-tools [29cbdb9](https://github.com/EAPD-DRB/Model-tools/commit/29cbdb91e40c0e8ed23a889417aed6801a0127b4)
-  ("median commodity produced by >1 activity").
-- **When:** 2026-07.
-
-### Finding the data: employment survey year
-
-- **Lesson:** take employment from a labour force survey in the same year as the SAM.
-- **What happened:** ZAF uses the Stats SA QLFS, 2019 annual average (total ~16,340k employed), to
-  match the 2019 SAM.
-- **Evidence:** [ogzaf/input_output.py at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/input_output.py);
-  [firms.md at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/docs/book/content/calibration/firms.md).
-- **When:** 2026-07.
+## og-multi-industry-calibration/references/data.md
 
 ### Finding the data: SAM vintage checked against the national accounts
 
@@ -286,6 +263,21 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   the author's working notes (multi-industry-port-plan, unpublished).
 - **When:** 2026-07.
 
+### Two vintages compiled differently: household electricity 0.04% to 2.7%
+
+- **Lesson:** (data.md, Choosing the table and Bringing an old table to current totals) two tables
+  of one country can differ more by compilation than by economics, and rebalancing cannot recover
+  a compilation change.
+- **What happened:** in the UNU-WIDER SAMs, household electricity is 0.04% of household spending in
+  2015 and 2.7% in 2019, and the 2019 SAM adds a trade-margins account and a new product list.
+  Rolling 2015 forward to 2019 moved the worst-cell `io_matrix` error only from .40 to .35 (.21 to
+  .17 in the later library test); most of the 40-point "change" on the energy row is compilation.
+- **Evidence:** mini-SAM `docs/FINDINGS.md` at 6621c7a (repository marcelolafleur/mini-SAM; unpublished when written), entries of 2026-11-03 ("first roll-forward test" and "the update with
+  real published totals").
+- **When:** 2026-11.
+
+## og-multi-industry-calibration/references/structure.md
+
 ### Defining industries and goods: utility industries (also PHL, BRA)
 
 - **Lesson:** split electricity from water when the policy question needs it, and watch what rides
@@ -305,6 +297,70 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - **Evidence:** [firms.md at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/docs/book/content/calibration/firms.md)
   ("Consumption goods").
 - **When:** 2026-07.
+
+### Water and waste: waste carries most of the workforce
+
+- **Lesson:** (structure.md, Splitting out electricity, water and fuels) water usually carries
+  sewerage and waste, which is labour-intensive; keep output and employment on one boundary.
+- **What happened:** the 2019 SASAM employment satellite has 38,657 workers in water and 331,084 in
+  sewerage and refuse (about 8.6 times as many).
+- **Evidence:** [the audit of OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) (comment by autibet, 2026-11-13, at 571376e, OG-Core 0.16.3), table in finding 1 (sheet `Employment 61Indx4Educ` of the 2019 SASAM
+  workbook in EAPD-DRB/SAM-files).
+- **When:** 2026-11.
+
+### Fuels: the energy good left refined petroleum out
+
+- **Lesson:** (structure.md, Splitting out electricity, water and fuels) a fuels or energy good
+  holds whatever its codes hold; check what is not the named product, and what is missing.
+- **What happened:** OG-ZAF's "Energy and extraction" good excludes refined petroleum (`cpetr`), so
+  household fuel sits in another good.
+- **Evidence:** mini-SAM `docs/FINDINGS.md` at 6621c7a (repository marcelolafleur/mini-SAM; unpublished when written), entry "first roll-forward test (ZAF 2015 -> 2019) is confounded".
+- **When:** 2026-11.
+
+### Which industry goes last: manufacturing last inflated manufacturing
+
+- **Lesson:** (structure.md, Which industry goes last) the last industry carries all
+  non-consumption demand; measure the misallocation against the table.
+- **What happened:** in the solved M=8 steady state with manufacturing last, manufacturing's
+  nominal output was 61.96% of GDP against a value-added share of 12.84% in the SAM; services
+  18.83% against 53.93%; construction 0.33% against 2.49%. (OG-Core's industries have no
+  intermediate inputs, so the auditor called it value added; it is the solved nominal output
+  share, inflated by everything the last industry carries.)
+- **Evidence:** [the audit of OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) (comment by autibet, 2026-11-13, at 571376e, OG-Core 0.16.3), finding 4.
+- **When:** 2026-11.
+
+## og-multi-industry-calibration/references/inputs.md
+
+### Finding the data: make-matrix structure (also PHL)
+
+- **Lesson:** check whether the make matrix is diagonal or rectangular (off-diagonal share, producers
+  per commodity), because it decides the `io_matrix` algebra.
+- **What happened:** the 2019 SASAM has a rectangular make, 61 activities × 108 commodities, so ZAF
+  uses the full industry-technology make/use algebra rather than PHL's diagonal shortcut (PHL's
+  off-diagonal share is exactly 0). The original skill text records that the median commodity has
+  more than one producer. That median was not recomputed for this file: only the 2015 SASAM is
+  local, and the 2019 file is read from `EAPD-DRB/SAM-files` at run time.
+- **Evidence:** [OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) ("rectangular make
+  matrix (61 activities × 108 commodities)");
+  [ogzaf/input_output.py at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/input_output.py);
+  Model-tools [29cbdb9](https://github.com/EAPD-DRB/Model-tools/commit/29cbdb91e40c0e8ed23a889417aed6801a0127b4)
+  ("median commodity produced by >1 activity").
+- **When:** 2026-07.
+- **Added 2026-11-26:** mini-SAM's make/use engine, which reproduces OG-ZAF's build to machine
+  precision, computes the 2019 SASAM's off-diagonal share as 57%, with a median of 4 producers per
+  commodity (mini-SAM `docs/FINDINGS.md` at 6621c7a (repository marcelolafleur/mini-SAM; unpublished when written), finding 1 of 2026-11-02).
+
+### Finding the data: employment survey year
+
+- **Lesson:** take employment from a labour force survey in the same year as the SAM.
+- **What happened:** ZAF uses the Stats SA QLFS, 2019 annual average (total ~16,340k employed), to
+  match the 2019 SAM.
+- **Evidence:** [ogzaf/input_output.py at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/input_output.py);
+  [firms.md at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/docs/book/content/calibration/firms.md).
+- **When:** 2026-07.
+- **Moved 2026-11-26:** the skill now ranks the table's own employment satellite above the survey
+  (inputs.md, Employment by industry); see "Employment: coverage that differs from the
+  concordance".
 
 ### io_matrix: traced household energy goes to electricity (also PHL)
 
@@ -327,6 +383,41 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   [firms.md at 571376e](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/docs/book/content/calibration/firms.md).
 - **When:** 2026-07.
 
+### Imports: imported intermediates traced as domestic
+
+- **Lesson:** (inputs.md, Imports) remove imports from every round of the supply chain, not only
+  from household demand.
+- **What happened:** OG-ZAF's `get_io_matrix_value_added` applied the domestic share to household
+  demand only, after building the inverse. Applying the same proportional assumption to
+  intermediates identifies about 14.6% of intermediate purchases as imported and moves normalised
+  `io_matrix` weights by up to 7.28 points (mini-SAM's engine: 7.3; applying ZAF's treatment to
+  PHL moves PHL's by up to 15.8).
+- **Evidence:** [the audit of OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) (comment by autibet, 2026-11-13, at 571376e, OG-Core 0.16.3), finding 3; mini-SAM `docs/FINDINGS.md` at 6621c7a (repository marcelolafleur/mini-SAM; unpublished when written), finding 2 of 2026-11-02.
+- **When:** 2026-11.
+
+### Employment: coverage that differs from the concordance
+
+- **Lesson:** (inputs.md, Employment by industry) employment must count the activities the
+  industry's output counts; take the table's own satellite where it has one.
+- **What happened:** the build split the 138,500 utilities workers between electricity and Water &
+  Waste by compensation, while the concordance put sewerage and refuse (`awast`) in Water & Waste.
+  The SAM's own satellite gives 369,741 workers for water plus sewerage and refuse against the
+  build's 65,400 (about a sixth), with the rest left in services (7,465,500 against 7,141,004).
+- **Evidence:** [the audit of OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) (comment by autibet, 2026-11-13, at 571376e, OG-Core 0.16.3), finding 1;
+  [`EMPLOYMENT` in input_output.py](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/input_output.py#L37-L55).
+- **When:** 2026-11.
+
+### Z units: the residual depended on the units of K and L
+
+- **Lesson:** (inputs.md, Capital by industry and productivity, Units) with `gamma` differing by
+  industry, relative `Z` depends on the units of K and L; put them in model units.
+- **What happened:** `get_Z` used monetary value added and capital with employment in thousands,
+  then divided by manufacturing's residual. Multiplying the monetary values by 1,000 changes
+  normalised construction `Z` by 4.49×, electricity by 0.385× and Water & Waste by 1.90×, as
+  `1000^(gamma_manufacturing − gamma_m)` predicts.
+- **Evidence:** [the audit of OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) (comment by autibet, 2026-11-13, at 571376e, OG-Core 0.16.3), finding 2; [`get_Z`](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/input_output.py#L324-L390).
+- **When:** 2026-11.
+
 ## og-multi-industry-calibration/references/alignment.md
 
 ### The Z level: a common Z multiplier aligns factor
@@ -342,6 +433,33 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   the author's working notes (single-multi-compat-key-lessons, unpublished)
   (the slope ≈ 1.8).
 - **When:** 2026-07 (ogcore 0.16.3).
+- **Added 2026-11-26:** the 23% gap is stated in the PR body; it was not recomputed. The audit found
+  the rescale is not price-neutral (next entry). The cold solve is the skill's "Cold solve" example.
+
+### Packaging: overlay values that repeat or override the base
+
+- **Lesson:** (alignment.md, Packaging: the overlay) an overlay that repeats a base value overrides
+  the base silently when the base moves; loaded alone it falls back to OG-Core's defaults.
+- **What happened:** the lean overlay at 571376e has 14 keys, among them `tau_c` 0.18 (the base's
+  value then) and `nu` 0.2 (the base had 0.4). The single-industry refresh later merged upstream
+  (main 9259d22, 2026-10-29) has `tau_c` 0.158646, so the branch's overlay would override it with
+  0.18. The same commit fixed an archived UN tutorial script that loaded the multisector file on
+  its own and would have fallen back to OG-Core's defaults.
+- **Evidence:** [571376e](https://github.com/EAPD-DRB/OG-ZAF/commit/571376efe3149050d354a1bd6af0147aff4e1fc5)
+  (commit message; `ogzaf/ogzaf_default_parameters_multisector.json`); base JSON on upstream main
+  at 9259d22.
+- **When:** 2026-07 (overlay); 2026-10 (base moved).
+
+### The productivity level: a common rescale is not price-neutral
+
+- **Lesson:** (alignment.md, The productivity level and `factor`, Warnings) a common rescale of
+  every `Z_m` moves relative prices when `gamma` differs by industry.
+- **What happened:** the PR described the 0.865 rescale as leaving relative prices and shares
+  unchanged. Raising the whole `Z` vector by 1% moved relative industry prices by about −0.289% to
+  +0.456%.
+- **Evidence:** [the audit of OG-ZAF#142](https://github.com/EAPD-DRB/OG-ZAF/pull/142) (comment by autibet, 2026-11-13, at 571376e, OG-Core 0.16.3), finding 2;
+  [`Z_LEVEL_SCALE`](https://github.com/EAPD-DRB/OG-ZAF/blob/571376efe3149050d354a1bd6af0147aff4e1fc5/ogzaf/create_multisector_calibration.py#L85-L97).
+- **When:** 2026-11.
 
 ## og-solver-diagnosis/references/failure-taxonomy.md
 
