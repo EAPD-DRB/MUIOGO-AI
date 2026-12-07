@@ -129,7 +129,9 @@ with before a fourth.
 
 Only after the class is identified. Before writing any fix, check it does not already exist:
 search history and other branches (`git log --all -S<symbol>`, `git branch -a --contains`) and
-the repo's open PRs. A fix that already landed, or is waiting in a PR, changes the job.
+the repo's open PRs. A fix that already landed, or is waiting in a PR, changes the job. Where the
+change acts on quantities you can recompute from a saved run with OG-Core's own functions, check its
+effect there before building it; it can save a build and a run [ETH] (history: ETH).
 
 1. **Fix the cause** (calibration value, fiscal balance, code bug, stale fixture) — always
    preferred. Add the cheapest regression guard that would have caught it (a value-pinning test, a

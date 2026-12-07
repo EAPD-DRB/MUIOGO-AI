@@ -35,6 +35,8 @@ Contents
 **Investment financed by the state or state enterprises**
 - ETH: An investment gap: decompose it with the financing identity before choosing a lever
 - ETH: State enterprises' foreign loans sit in household wealth unless counted
+- ETH: Investment gap: the data side of the financing identity
+- ETH: zeta_K tuned to the stock can reverse the flow
 - ETH: Patience: one discount factor to the long-run return when the state finances investment (superseded)
 
 **National accounts rebased, or ratios on a mixed GDP basis**
@@ -122,6 +124,7 @@ Contents
 - ETH: Initial wealth distribution by a damped burn-in
 - KOR: Initial household wealth: the default level matched the data by luck
 - ETH: Starting wealth smooth across an age cutoff
+- ETH: The freeze came too soon after a long data window
 
 **No wealth survey, or thin household balance sheets**
 - PHL: Initial household wealth: balance-sheet ratios run low (also ZAF, ETH)
@@ -153,6 +156,7 @@ Contents
 - ETH: Leads come from installer copies too: hand-built probe paths produced invalid tuning rounds
 - ETH: Running against an unreleased ogcore: ETH's main pins ogcore by commit
 - KOR: Running against an unreleased ogcore: pin by commit, and check the build carries the PR
+- ETH: Publishing while the repo pins an unreleased ogcore
 
 **Slow, stalled or failing solves**
 - KOR: C. Oscillation: Anderson stalls just above mindist_TPI
@@ -171,8 +175,11 @@ Contents
 - JPN: Dashboard completeness: every tuned dial needs its own scored moment
 - PHL: The in-model tuning loop: real solves are cheap
 - ETH: zeta_K raises investment only through foreign ownership
+- ETH: zeta_K tuned to the stock can reverse the flow
+- ETH: A planned fix checked statically, and a rerun stated before it is spent
 - ETH: Compare return evidence with the return on capital to owners, not the portfolio return
 - ETH: Exploring: one probe per idea, watch the run, one finished calibration
+- ETH: Waiting on a run by a name pattern matched the waiting shell
 - ZAF: The calibration's working files: plan, targets, tuning script, scorecard
 
 **Validation and tests**
@@ -187,10 +194,137 @@ Contents
 - ETH: Consumption with a subsistence floor: score `C_i`, not `C`
 - ETH: Docs numbers typed by hand went through six audits
 - ETH: The calibration PR as a fit report
+- ETH: Score a multi-industry run at prices
+- ETH: Model numbers the repo's tooling cannot produce stay out of the docs
 - ZAF: The calibration's working files: plan, targets, tuning script, scorecard
 
 ## Multi-industry
 
-BRA, PHL and ZAF built multi-industry overlays from social accounting matrices; their entries are
-filed under og-multi-industry-calibration (finding the data, concordances, defining industries and
-goods, `gamma_m`, `io_matrix`, `Z_m`, reaching the steady state).
+Entries filed under og-multi-industry-calibration. `MSL` is the mini-SAM library, `OGC` OG-Core
+itself, `GBR` OG-UK.
+
+**Choosing a table, an old or rebased table, compilation changes**
+- MSL: What the table is for: one input needs the supply chain
+- MSL: Choosing the table: the ladder, a donor's purchase patterns, and the uniform floor
+- MSL: Benchmark or publisher's update: a rolled-forward table carries the benchmark's structure
+- MSL: Bringing an old table to current totals: what the update recovers, and what it needs
+- BRA: Choosing the table: a research SAM misplaced mining
+- ZAF: Two vintages compiled differently: household electricity 0.04% to 2.7%
+- ZAF: Finding the data: SAM vintage checked against the national accounts
+- ETH: Checking the table: a rebasing moved investment from 20 to 35% of GDP
+- ETH: Benchmark or update: the 2022 SAM carries the 2010/11 structure
+- ETH: Checking the table: a rebasing moves industries by multiples
+- ETH: Official totals: the rebased electricity and water total
+- ETH: Rebalancing to the rebased accounts: signs, prior, consistent targets, fixed cells
+- ETH: Fixed cells in a cross-entropy rebalance move other cells
+- PHL: Checking the table: the 2018 SAM's household zeros and electricity column
+
+**Reading the table and mapping its codes**
+- MSL: Reading the table: totals, labels and tax accounts
+- ETH: Reading the table: margins on imported goods, and rebuilding value added
+- PHL: Reading the table: the purchasers'-price trace overshot value added by 8%
+- PHL: Concordances: unchecked mappings ship silently wrong
+- ZAF: Concordances: misspelled codes drop out of every sum (also PHL)
+- ETH: Read the source table's notes before mapping items
+
+**Choosing industries and goods; which industry goes last**
+- MSL: One worked set: the OG-CLEWS industries and goods
+- PHL, ZAF, BRA: Defining industries and goods (utility splits, household goods, real estate)
+- ZAF: Water and waste: waste carries most of the workforce
+- ZAF: Fuels: the energy good left refined petroleum out
+- ETH: Household energy and housing in household spending
+- ETH: Household fuels without a survey split
+- IDN: An informal industry as an illustration
+- ETH: Which industry goes last: construction supplies investment
+- ETH: Which industry goes last: an export-driven industry stays undersized
+- ETH: Mining grouped with manufacturing: no demand to size an export industry
+- ETH: Exports by industry from current trade data (supersedes the two entries above where trade by
+  industry exists)
+- ZAF: Which industry goes last: manufacturing last inflated manufacturing
+- PHL: Which industry goes last: the static check favoured services, not construction
+
+**Budget shares, imports and io_matrix**
+- ETH: Budget shares: home consumption is 17% of household spending
+- PHL: Budget shares: the builder reads commodity rows only
+- MSL: Imports: the proportional assumption at every round
+- ZAF: Imports: imported intermediates traced as domestic
+- MSL: io_matrix: how deep the supply chain must go
+- PHL: Finding the data: check the make matrix; ZAF: Finding the data: make-matrix structure
+- PHL: io_matrix: trace household energy through the Leontief inverse
+- ZAF: io_matrix: traced household energy goes to electricity (also PHL)
+- BRA: io_matrix: tracing moved food off manufacturing
+
+**Capital shares, employment and productivity; a large informal or self-employed sector**
+- BRA: gamma_m: the mixed-income split, phi = 0.428
+- PHL: Capital shares (gamma): a per-activity build from the single model's own pieces
+- PHL: Capital shares (gamma): the uniform rescale against the per-activity build, by industry
+- PHL: gamma_m: a high share needed its column checked (formerly "below 0.9 solve fine")
+- ETH: Capital shares (gamma): a uniform rescale goes negative
+- ETH: Capital shares (gamma): rung 2 needs a high cap and a floor
+- ETH: The capital-share scale goes stale when the single model moves
+- ETH: Productivity (Z): income-based K and L against headcounts
+- ETH: Productivity at the long-run solution mispriced the base year and flattered the fit
+- ETH: The capital-share level at the table's mix when the target is the data
+- ETH: Capital shares (gamma): the SAM books self-employment differently by industry
+- PHL: Capital shares (gamma): the SAM books self-employment differently by industry (also ETH)
+- BRA: gamma_m: rescale target taken from the table, not the single model
+- ZAF: Employment: coverage that differs from the concordance
+- BRA: Employment: the table's occupations row
+- ZAF: Z units: the residual depended on the units of K and L
+- PHL: Z_m: thousands to persons reversed the ranking
+- GBR: Productivity (Z): a unit-free residual, pinned by a test
+- GBR: Capital by industry: net capital stocks from the national accounts
+- BRA: Z_m: K_m allocated by all mixed income while gamma takes only phi
+
+**Taxes, public capital and parameters by industry**
+- BRA: Tax rates by industry and good (per-good `tau_c`; the base CIT factors discount twice)
+- BRA: Public capital: BRA sets it in the overlay from IMF PIMA
+- OGC: Public capital: gamma, gamma_g and epsilon are not broadcast across industries
+- GBR: What the table does not identify: epsilon by industry from published elasticities
+- ETH: Subsistence by good: a food-cost floor goes on food
+- ETH: Taxes by good: additive shift to the base's tau_c
+- PHL: Taxes: flat rates, low household product taxes, and an implausible activity-tax row
+
+**Electricity and coupling with CLEWs**
+- PHL: Why the electricity cells matter: the cost push carries the coupled effect, and the table's vintage nearly doubled it
+- MSL: Electricity as its own industry: which tables isolate it
+- MSL: Checking the electricity inputs: surveys, same-year tables, carrying forward
+- PHL: Checking the electricity inputs: the business survey as referee, and tariffs as the wrong price
+- IDN: Checking the electricity inputs: the survey, the tables, and own generation
+- ETH: The electricity industry's own column and row
+- ETH: Electricity level: the 2022 SAM's row is about five times utility sales
+- ETH: Electricity sold to data miners
+- MSL: Households' electricity: the energy balance helps where tables come from surveys
+- PHL: Households' electricity: implied prices in the two SAMs
+- PHL: Electricity as its own industry: the coupling reads the installed branch's mapping and SAM
+- ETH: Households' electricity: the electricity good's electricity content
+- MSL: Reporting a range for the electricity inputs
+- PHL: What else coupling depends on: CLEWs household demand matches the energy balance
+
+**Packaging the overlay and agreeing with a single model**
+- ETH: The target is the country's data, not the single model
+- PHL: Packaging: the overlay carried solver settings that differed from the base
+- ZAF: Packaging: overlay values that repeat or override the base
+- IDN: Packaging: a self-contained multi file drifted from the base
+- PHL: Packaging: docs quoting an older build, and two branches holding parts of the calibration
+- PHL: How OG-Core treats industries: the composite-price units constant
+- PHL: The chi units conversion: before and after
+- PHL: The chi conversion: 31 of 80 ages at the chi_n cap
+- ETH: Preference conversion: about half the ages clip at the chi_n cap
+- ETH: Equivalence test: one tau_c for every good
+- OGC: The preference conversion: the identical-industry placebo
+- PHL: The productivity level: the convention already matched factor
+- ZAF: The Z level: a common Z multiplier aligns factor
+- ZAF: The productivity level: a common rescale is not price-neutral
+
+**Solving and validating a multi-industry model**
+- PHL: Reaching the steady state: wide relative prices defeat a cold solve
+- BRA: Reaching the steady state: prices span 0.13–2.09, so continuation
+- PHL: Solving: a typed anchor went stale; the anchor starts from the shipped seed
+- PHL: Solver settings: Anderson with nu 0.2 on a stiff transition
+- PHL: Solving: a converged steady state tripped the resource-constraint check
+- BRA: Checking the solved model: labour allocation vs the table, correlation 0.86
+- PHL: Checking the solved model: run the same reform in both examples
+- PHL: Validation: the coupled baseline reproduces the calibration's
+- PHL: Validation: never solved on record, and a verdict per use
+- BRA: Tests worth having: nothing tests the continuation solve or the calibrated steady state

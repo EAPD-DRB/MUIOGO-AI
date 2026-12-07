@@ -1,134 +1,107 @@
 ---
 name: og-multi-industry-calibration
 description: >-
-  Builds or reviews a multi-industry (M>1) OG-Core country calibration from a SAM or input-output
-  tables and keeps it consistent with the single-industry model. Use when deriving alpha_c,
-  io_matrix, industry capital shares, sector TFP or sector tax rates; packaging the multisector
-  overlay; solving a multi-industry steady state by continuation; or comparing single- and
-  multi-industry results.
+  Helps with multi-industry (M>1) work in OG-Core country models: building, updating, reviewing or
+  researching a calibration from a SAM, supply-use or input-output table. Use when deriving
+  alpha_c, io_matrix, capital shares by industry, productivity by industry, taxes by good or
+  industry, or electricity inputs; when choosing industries and goods; when solving or validating a
+  multi-industry model; when relating it to a single-industry model; or when preparing it for
+  coupling with CLEWs through MUIOGO.
 ---
 
-# Multi-industry calibration for an OG-Core country model
+# Multi-industry work in OG-Core
 
-A multi-industry model is a second representation of the same economy as the single-industry
-model. Most of the work is not deriving numbers from a SAM; it is making sure the two models still
-describe the same country, and getting a stiff model to solve. OG-Core ships the machinery and no
-guidance on any of this; the method here is the family's own.
+This skill helps with whatever multi-industry task the user sets: a new calibration, an update, a
+review, research that stands on its own, or a single-industry model derived from a multi-industry
+one. It gives what has been learned: how OG-Core treats industries, the data and methods
+that have worked, the evidence from each country tried, the traps, and checks that tell good work
+from bad. The user sets the task. Read the country's data and its model first, then the history:
+the history's numbers come from particular tables and can anchor a judgment before the data are
+seen. Then decide.
 
-**Prerequisite:** the single-industry calibration is settled first (og-country-calibration). The
-multi model inherits every economy-wide value from it, and its fiscal and macro moments are judged
-against it.
+Everything here comes from explorations (OG-PHL, OG-ZAF, OG-BRA, OG-ETH, OG-IDN, OG-UK, the
+mini-SAM library, the OG-CLEWS link). None is a reference implementation; each got some things
+right and some wrong. A tag such as `[PHL]` records where a lesson was learned, not where it
+applies; `(history: PHL)` points to the case, with its numbers and evidence, in
+`references/lessons/PHL.md` (start from [lessons/INDEX.md](references/lessons/INDEX.md); source in
+Model-tools [`docs/og-lessons/`](https://github.com/EAPD-DRB/Model-tools/tree/main/docs/og-lessons)).
+Codes that are not countries: `MSL` the mini-SAM library, `OGC` OG-Core issues and placebo runs,
+`GBR` OG-UK. A tag on the country you are working on is a claim to verify on its material, not a
+finding.
 
-**Country tags** (`[PHL]`, `[BRA]`) record where a lesson was learned, not where it applies. The
-record of what happened, with its numbers and evidence, is in [`docs/og-lessons/<CODE>.md`](https://github.com/EAPD-DRB/Model-tools/tree/main/docs/og-lessons)
-in Model-tools; a `(history: XXX)` marker flags where a lesson's numbers moved there. Derive your
-own values.
+## What a good multi-industry calibration is
 
-**Running the model:** install with OG-Core's installer and run the repo's example script unchanged
-from that copy's environment; a run outside this path cannot be reproduced or compared
-([og-run-rules.md](references/og-run-rules.md)). A multi-industry baseline takes longer than the
-single-industry one's ten minutes, mostly in the steady state.
+Unless the user sets another task, the aim is a model whose base year looks like the country's
+data:
+- **Every industry price is 1 in the table's year** (the year the table describes, once brought to
+  the model's start year), so the table's values are the model's quantities. A base year priced
+  away from 1 can make the fit look better than it is (inputs.md, "Capital by industry and
+  productivity").
+- **Industry structure, spending and the foreign accounts, stocks and flows, match the data,**
+  valued at industry prices (alignment.md, "Validation").
+- **Remaining gaps are reported with their measured causes,** not closed by scaling every industry.
 
-## Where the worked code is
+Economy-wide values come from the country calibration (og-country-calibration). A
+single-industry model is a reference; agreeing with one is a context with its own rules
+(alignment.md).
 
-Three calibrations solved different parts of the problem. Read the code on each repo's
-multi-industry branch, not only its docs; docs and code disagree in places in all three.
+## How OG-Core treats industries
 
-| Repo | Data | Read it for |
-|---|---|---|
-| OG-PHL (the reference) | IFPRI SAM, one activity per commodity | Builder, overlay and tests; the chi conversion; the continuation solver and `validate_ss`; the composite-price experiment; the practitioner guide `docs/single_multi_calibration_guide.md` |
-| OG-ZAF | UNU-WIDER SAM, several activities per commodity | Make/use Leontief from a raw SAM; employment splits; the Z-level rescale to the single model's `factor`; a cold solve |
-| OG-BRA (the most developed) | Input-output tables with a published domestic Leontief | The mixed-income split; exact domestic tracing; per-good `tau_c` and per-industry CIT; funded public capital; the M=1 equivalence test; the concordance test |
+Check these against the ogcore you run.
 
-OG-IDN and OG-ETH carry only the upstream scaffold (naive `io_matrix`, one `gamma` copied to every
-industry, `Z` = 1). Treat their multisector files as scaffolds, not worked examples.
+- `M` industries produce with capital, labour and public capital; `I` consumption goods are
+  fixed-coefficient bundles of industry output (`io_matrix`, I × M, rows sum to 1); households buy
+  goods with budget shares `alpha_c` above a subsistence quantity of each good `c_min` (a linear
+  expenditure system).
+- By default the last industry is the numeraire. Unless your ogcore can split them across
+  industries, it also supplies all private investment, government consumption, public investment
+  and net capital outflows, and its balance is reduced by remittances and foreign aid (inflows, not
+  demand); see [structure.md](references/structure.md), "Which industry goes last". Where several
+  industries make capital goods, the capital bundle is the numeraire instead; with trade by
+  industry, exports have a demand by industry. Check which your ogcore has.
+- One wage and one depreciation rate for the economy; households do not choose an industry.
+- Public capital is non-rival: every industry uses the whole stock, so each industry's total
+  capital share must be at least its `gamma_g` (inputs.md, "Capital shares").
+- The composite consumption price is not normalised: with several goods it carries a units
+  constant, so preference weights calibrated in a single-good model need converting.
 
-## The ladder
+## Common situations
 
-Each input has a minimal and a better rung. Take the highest the data supports, and say which in
-the docs.
+The task decides which of these matter; none is required.
 
-| Input | Minimal | Better | Best seen |
-|---|---|---|---|
-| `io_matrix` | direct-use shares | value-added trace through a Leontief inverse you build | published domestic tables, no import assumption (BRA) |
-| `gamma_m` | single `gamma` everywhere | SAM factor shares rescaled to the single model's level | plus a per-industry mixed-income split (BRA) |
-| `Z_m` | 1 everywhere | Solow residual with survey employment | same, with capital allocated consistently with `gamma` |
-| taxes | single-model scalars | — | per-good `tau_c` from the use table, per-industry CIT from collections (BRA) |
-| solve | cold | continuation from a flat anchor | — |
+- **Agreeing with a single-industry model**, in either direction: what must be equal, what may
+  differ, and how to carry values across ([alignment.md](references/alignment.md)).
+- **Coupling with CLEWs through MUIOGO**: electricity as its own industry and good, the electricity
+  cells measured carefully, a baseline transition ([electricity.md](references/electricity.md)).
+- **Research that stands alone**: the data and structure choices still apply; the alignment ones
+  apply only if comparing.
+- **Reviewing a calibration**: a verdict per intended use (industry tax work, coupling, aggregate
+  results), with what must hold for each ([alignment.md](references/alignment.md), Validation).
 
-## What matters most
+## Where to look
 
-- **Ship a lean overlay**, loaded after the single-industry base and written by a builder. Loaded
-  alone it silently falls back to US defaults.
-- **Check that the mapping partitions the data.** Unmapped or misspelled codes vanish from every sum
-  without an error; two of three repos shipped one.
-- **The capital-goods producer goes last** (OG-Core's numeraire, and the only producer of investment
-  and government goods). Fold real estate into a broader group.
-- **Trace `io_matrix` through value added**, with algebra that fits the data (one producer per
-  commodity or several). The naive matrix puts most goods on manufacturing.
-- **Take `gamma`'s level from the single model** and the dispersion from the data.
-- **Convert `chi_n` and `chi_b` by `k^(σ−1)`** for OG-Core's unnormalised composite price. In PHL it
-  closed half to four fifths of the gaps to the single model.
-- **Prove the plumbing with the equivalence test**: identical industries should reproduce M=1.
-- **`factor` is the best single number for a level misalignment.** Use the Z level to align
-  `factor`, not to close `r` or `K_f/K` gaps.
-- **Try a cold solve; fall back to continuation** when relative prices spread widely.
-- **Run the same reform through both models** and compare the percent-change tables.
-
-## Checklist
-
-Copy this into the work log.
-
-```
-- [ ] 1.  Single-industry model settled; note its gamma + gamma_g, tau_c, CIT, factor and seeds.
-- [ ] 2.  Look for existing work first: the repo's multi-industry branch, open PRs, and open
-          OG-Core work touching io_matrix or the composite price (alignment.md, "When OG-Core
-          changes").
-- [ ] 3.  Data: find the SAM or IO tables; check make structure, domestic vs total use, totals,
-          year; validate against the national accounts (inputs.md).
-- [ ] 4.  Concordances and industries: partition test + run-time assert; capital-goods producer
-          last; real estate folded in.
-- [ ] 5.  Inputs: alpha_c, gamma_m (mixed-income split if available, rescale to the single's
-          level, then carve out gamma_g), io_matrix (value-added trace), L_m, Z_m; sector taxes
-          only if published.
-- [ ] 6.  Builder writes the overlay; chi conversion from alpha_c and the base sigma; Anderson
-          and nu in the overlay; seeds stay in the base.
-- [ ] 7.  Tests: overlay keys, JSON == builder, two-step load, chi conversion, concordance,
-          row sums, equivalence test.
-- [ ] 8.  Solve: cold first; continuation if it fails; structural checks after every solve.
-- [ ] 9.  Align: comparison dashboard against the single; factor first; Z-level rescale only for
-          factor.
-- [ ] 10. Same reform through both models; signs and magnitudes agree.
-- [ ] 11. Docs (sources and methods, interpretation caveats) and the PR (og-country-calibration's
-          calibration-pr.md).
-```
-
-Loop-backs:
-- **The equivalence test fails** → the overlay, the chi conversion or the mapping is wrong. Fix it
-  before any calibrated solve; nothing downstream is interpretable until it passes.
-- **`factor` is far off** → a level misalignment upstream (often the `gamma` target or the chi
-  conversion). Fix it before reading any other gap.
-- **The single model is recalibrated** → rebuild the overlay and re-solve both models in the same
-  change; update any numbers one model's docs quote about the other.
-- **One industry's Z is wildly out of line** → its employment number (step 5).
-- **The reform disagrees in sign between the models** → back to step 9; hold the change until
-  they agree.
-
-## Reference files
-
-| File | Read when |
+| File | For |
 |---|---|
-| [inputs.md](references/inputs.md) | Packaging; finding and checking the data; concordances; defining industries and goods; deriving `alpha_c`, `gamma_m`, `io_matrix`, `L_m`, `Z_m`; sector taxes; public capital |
-| [alignment.md](references/alignment.md) | How OG-Core treats industries; aligning in either direction; the chi conversion; the Z level; the equivalence test; continuation; checking the solved model; fault-finding; upstream changes; tests |
+| [data.md](references/data.md) | Choosing and checking the table; benchmark or update; rebalancing to current totals; mappings that cover every code |
+| [structure.md](references/structure.md) | Which industries and goods; which industry goes last; real estate and rents; goods with no supply |
+| [inputs.md](references/inputs.md) | Budget shares, imports, io_matrix, capital shares, employment, productivity, taxes, public capital, subsistence by good |
+| [electricity.md](references/electricity.md) | The electricity cells, the electricity inputs by industry, what coupling needs |
+| [alignment.md](references/alignment.md) | Packaging, carrying values from or to a single-industry model, the preference conversion, solving, validation |
 | [og-run-rules.md](references/og-run-rules.md) | Before any solve |
+
+## The traps that cost the most
+
+- **Scaling every industry to hit an aggregate at the model's own industry mix** (its first-year
+  value-added shares, against the table's), when the mix is off because something else is
+  (investment, exports) (inputs.md, "Capital shares by industry").
+- **An export composition from an old table** where your ogcore has trade by industry, and items
+  mapped one-to-one where they cover several goods (data.md).
+- **Tuning `zeta_K` to the foreign-owned stock while the foreign-capital flow goes the wrong way**
+  (alignment.md, "Validation").
 
 ## Related skills
 
-- `og-country-calibration`: the single-industry calibration this builds on, the fiscal dashboard,
-  and the calibration PR format.
-- `og-run`: installing, checking and launching solves.
-- `og-solver-diagnosis`: a solve that will not converge.
-- `og-clews-linked-run` (ships with MUIOGO-AI): coupled OG-CLEWS work needs a multi-industry model with an electricity
-  industry.
-
-If one is not available to you, do the job directly and say which skill would have covered it.
+`og-country-calibration` (the single-industry calibration and the calibration PR), `og-run`
+(running solves), `og-solver-diagnosis` (a solve that fails or looks wrong), `og-scenario-report`
+(presenting results), `og-clews-linked-run` in MUIOGO-AI (coupled runs). If one is not available,
+do the job directly and say which skill would have covered it.

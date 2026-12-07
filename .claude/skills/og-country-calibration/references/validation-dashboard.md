@@ -15,8 +15,7 @@ Contents
 - Paths: both tails
 - Keeping numbers in docs true to the run
 
-Lessons give the rule, the check and why where they apply, and where each was learned (`[CODE]`;
-the case is in `lessons/<CODE>.md`).
+Sections follow the lesson parts and tags described in SKILL.md.
 
 ## What the dashboard is for
 
@@ -28,14 +27,14 @@ earnings rows; rows the model is not built to match go in a last tier with a wri
 
 ## Every tuned dial has its own scored moment
 
-**Rule.** Each tuned parameter is steered by one moment that is on the dashboard; totals and
+**Principle.** Each tuned parameter is steered by one moment that is on the dashboard; totals and
 residuals are checks.
 
 **Check.** List the tuned dials and the dashboard rows; every dial maps to a row, and two dials share
 a row only where the moment × lever table (method.md) says so. A dial moved to close total revenue,
 or any residual, absorbs every other line's error.
 
-**Why.** A dial with no scored moment drifts: `zeta_K` sat at a placeholder through fourteen tuning
+**Warnings.** A dial with no scored moment drifts: `zeta_K` sat at a placeholder through fourteen tuning
 rounds because the foreign-owned share was not a row. [JPN]
 
 ## Rows to include
@@ -66,7 +65,7 @@ hold leveraged housing, which OG-Core does not model, document it. [KOR]
 
 ## One GDP basis: market prices
 
-**Rule.** Compare model and data on GDP at market prices, on one national-accounts vintage. OG-Core's
+**Principle.** Compare model and data on GDP at market prices, on one national-accounts vintage. OG-Core's
 `Y` is output at producer prices, and the model puts every tax on products on consumption. So:
 
 ```
@@ -88,7 +87,7 @@ closed forms in method.md are written on the model's `Y`, so convert when you us
 rebasing every stock and flow is on the new basis (or on the old one and converted at the end),
 never mixed.
 
-**Why.** With a consumption tax near 8% of GDP every ratio to `Y` sat about 8% off, and comparing
+**Warnings.** With a consumption tax near 8% of GDP every ratio to `Y` sat about 8% off, and comparing
 tax-inclusive data consumption with producer-price model consumption moved the gap into net
 exports. A rebasing moves every ratio with nothing real changing; mixing bases put a capital ratio
 25% too high. [PHL, THA, ETH]
@@ -107,13 +106,16 @@ immigrants' capital); public is `I_g`. Consumption is `C_i`: with a subsistence 
 which already includes `lambdas`, and sanity-check every new row's magnitude before believing a gap;
 summing a per-household array once gave a number "of GDP" with no meaning.
 
-**Why.** Reading `C` with a subsistence floor understated consumption and overstated net exports
+**Warnings.** Reading `C` with a subsistence floor understated consumption and overstated net exports
 by about 6.5 points of GDP, and the false trade surplus sent the diagnosis toward foreign financing
 for a week. [ETH]
+With several goods, `C_i` is a quantity per good: value it at `p_i`, and government consumption and
+infrastructure at `p_g` and `p_Ig`; a dashboard written for one good reported consumption above 200%
+of GDP on a multi-industry model [ETH] (history: ETH).
 
 ## The expenditure identity and the current account
 
-**Rule.** OG-Core has no consumption parameter and no trade sector: consumption and net exports
+**Principle.** OG-Core has no consumption parameter and no trade sector: consumption and net exports
 are what is left of output. Decompose a consumption gap into the other components' gaps before
 looking for its cause.
 
@@ -127,12 +129,12 @@ looking for its cause.
   abroad) and from the change in foreign-owned capital and external debt; a mismatch is a misread
   series. [ETH, JPN]
 
-**Why.** Two gaps that move together are one gap: a capital shortfall shows up as both too little
+**Warnings.** Two gaps that move together are one gap: a capital shortfall shows up as both too little
 investment and too much consumption. [JPN]
 
 ## Steady state or early transition: say which
 
-**Rule.** Score the first-tier rows in the first years of the baseline transition as well as in
+**Principle.** Score the first-tier rows in the first years of the baseline transition as well as in
 the steady state, and label each row with which it scores. Today's economy is the early
 transition; the steady state uses the end of every path.
 
@@ -141,7 +143,7 @@ transition for a country mid-way through its demographic change. With `r` above 
 creditor's steady state cannot run a trade surplus: compare only the sign of steady-state `NX` with
 the sign of `K_f`, and score `NX` in the early years. [JPN, KOR]
 
-**Why.** A steady state can land close while the first years miss badly (a mis-set initial
+**Warnings.** A steady state can land close while the first years miss badly (a mis-set initial
 wealth), and a steady-state miss can be right for a country still in transition.
 
 ## Traps when adding rows
@@ -163,7 +165,7 @@ wealth), and a steady-state miss can be right for a country still in transition.
 
 ## Where the data come from
 
-**Rule.** For each row, start with the national institution that owns the number (revenue
+**Principle.** For each row, start with the national institution that owns the number (revenue
 service, treasury or debt office, statistics office, central bank), then official international
 compilations (IMF, World Bank, UN, ILO, PWT; for revenue, the OECD Revenue Statistics country notes
 put every instrument on one basis), then regional bodies. When a number seems unavailable, look
@@ -176,23 +178,25 @@ second, independent source; a lower-rung number is marked as such rather than dr
 
 ## Paths: both tails
 
-**Rule.** For every claim about a path, report its minimum and maximum with their years, and look
+**Principle.** For every claim about a path, report its minimum and maximum with their years, and look
 at the plotted line before writing the sentence.
 
-**Why.** A check of the trough alone passed while the debt path climbed about 14 points of GDP
+**Warnings.** A check of the trough alone passed while the debt path climbed about 14 points of GDP
 above target. [PHL]
 
 ## Keeping numbers in docs true to the run
 
-**Rule.** Every model input and model result in the docs and the calibration PR comes from code:
+**Principle.** Every model input and model result in the docs and the calibration PR comes from code:
 tables and figures generated from the final run's saved output and the packaged JSON, and prose
 numbers read from the JSON (for example with glue cells). Source and literature figures are typed
 with their citation, and entered once in code where the model uses them. Write the docs after the
-calibration settles, and use the repo's existing tooling before adding any.
+calibration settles, and use the repo's existing tooling before adding any. Before adding a script,
+check whether an existing route produces the number; if none does, say where the number came from
+[ETH] (history: ETH).
 
 **Check.** At review, look for model numbers typed by hand. A test that pins key packaged values
 with their sources, or, where the repo can rebuild its packaged JSON offline, a test that the JSON
 equals the rebuilt one, catches silent drift.
 
-**Why.** Hand-typed numbers drifted from the shipped JSON in several repos, and docs written while
+**Warnings.** Hand-typed numbers drifted from the shipped JSON in several repos, and docs written while
 tuning went through repeated audits. [ETH]

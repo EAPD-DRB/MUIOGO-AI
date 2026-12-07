@@ -15,6 +15,9 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - og-country-calibration/references/taxes-informality.md
 - og-country-calibration/references/households-demographics.md
 - og-country-calibration/references/validation-dashboard.md
+- og-multi-industry-calibration/references/structure.md
+- og-multi-industry-calibration/references/electricity.md
+- og-multi-industry-calibration/references/alignment.md
 - og-solver-diagnosis/references/solve-procedures.md
 
 ## og-country-calibration/SKILL.md
@@ -132,6 +135,49 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - **Evidence:** https://github.com/EAPD-DRB/OG-IDN/commit/185c470053e75fda9abf12f108fe366aa2578eb1;
   https://github.com/EAPD-DRB/OG-IDN/pull/55.
 - **When:** 2026-07.
+
+## og-multi-industry-calibration/references/structure.md
+
+### An informal industry as an illustration
+
+- **Lesson:** (structure.md, One worked set) an informal industry with no corporate or consumption
+  tax and low capital intensity can be built, but stays illustrative until anchored to revenue.
+- **What happened:** see "Informality: the maturity ladder: a structural two-sector demo
+  ("Option B")" in this file (M = I = 2, informal `gamma` 0.1, no CIT or VAT, nothing anchored to
+  revenue).
+- **Evidence:** as in that entry.
+- **When:** 2025-03.
+
+## og-multi-industry-calibration/references/electricity.md
+
+### Checking the electricity inputs: the survey, the tables, and own generation
+
+- **Lesson:** (electricity.md, Checking the electricity inputs by industry) no table source is
+  reliable alone; a business survey is the referee; own generation is not a purchase.
+- **What happened:** BPS's survey of large and medium manufacturers gives electricity at 0.91% of
+  output (2019), against 1.18% in the OECD table (2019, about 30% high) and 0.88% and 0.78% in the
+  2018 and 2023 IFPRI SAMs. Indonesian manufacturers generated 10.2 TWh themselves against 30.2 TWh
+  bought, about a quarter of what they used.
+- **Evidence:** mini-SAM `docs/FINDINGS.md` at 6621c7a (repository marcelolafleur/mini-SAM; unpublished when written), entry "national business surveys against the tables" (2026-11-05);
+  extraction in mini-SAM `data/external/annual/bps_manufacturing/MANIFEST.yaml`.
+- **When:** 2026-11.
+
+## og-multi-industry-calibration/references/alignment.md
+
+### Packaging: a self-contained multi file drifted from the base
+
+- **Lesson:** (alignment.md, Packaging: the overlay) a full copy of the base with the industry keys
+  merged in drifts as soon as the base moves.
+- **What happened:** OG-IDN's multisector JSON is a full parameter set (116 keys). 28 of its values
+  differ from the base JSON, 21 of them economy-wide: `g_y_annual`, `e`, `delta_annual`,
+  `delta_g_annual`, `world_int_rate_annual`, `zeta_K`, `alpha_G`, `debt_ratio_ss`,
+  `initial_debt_ratio`, `r_gov_shift`, `delta_tau_annual`, `nu`, the three `initial_guess_*_SS`,
+  `omega`, `omega_SS`, `omega_S_preTP`, `g_n`, `g_n_ss` and `imm_rates`.
+- **Evidence:** `ogidn/ogidn_multisector_default_parameters.json` and
+  `ogidn/ogidn_default_parameters.json` at
+  [a52f2b9](https://github.com/EAPD-DRB/OG-IDN/commit/a52f2b9c557ee4a351458b9c4246080d9ea83ca2),
+  compared for this entry.
+- **When:** checked 2026-11-26 at a52f2b9 (2026-08-31).
 
 ## og-solver-diagnosis/references/solve-procedures.md
 

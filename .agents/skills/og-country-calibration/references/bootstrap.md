@@ -2,8 +2,9 @@
 
 ## De-siblinging a bootstrap copy
 
-A copied repo carries its sibling's country in the code as well as the JSON, and the code copies
-fail silently. [KOR] Before any solve:
+**Principle.** A copied repo carries its sibling's country in the code as well as the JSON, and the
+code copies fail silently. [KOR] Every inherited value is replaced or kept with a reason before
+the copy's results mean anything about the new country. What has caught the carriers:
 
 - **Search, do not trust the rename.** After renaming the package, grep code, tests and docs for the
   sibling's ISO code, UN code, country name and demonym, and currency symbol; list every hit in the

@@ -119,6 +119,7 @@ nohup .venv/bin/python -u examples/run_og_phl.py > run.log 2>&1 &
   machine nearly full. One busy worker while the others wait points to a straggler
   (og-solver-diagnosis, class N).
 - **On time?** Past about ten minutes for a baseline, check the setup before waiting longer.
+- **Waiting for it to end:** by its process id, as the run rules say, not by a name pattern.
 
 To solve a different scenario, copy the example and change only the reform's parameters, the solver
 settings or the output folder, keeping its structure (worker pool, calibration call, runner); say

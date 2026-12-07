@@ -7,7 +7,9 @@ calibration PRs for length and layout.
 
 ## What it contains
 
-**Rule.** In this order, in plain language:
+**Principle.** A reviewer judges the baseline quickly from its fit; history, alternatives and policy
+results invite debates nobody asked for and go stale. The parts that have worked, in this order,
+in plain language:
 1. One paragraph: what the calibration is anchored to (the start year, the GDP basis, the main
    sources) and where the docs give each derivation.
 2. A table of the calibration: each block, what sets it, and the source.
@@ -34,9 +36,24 @@ calibration PRs for length and layout.
 - Before the push, an independent reviewer checks every number and claim against the run and the
   sources, and the findings are fixed. [ETH]
 
-**Why.** A fit report lets a reviewer judge the baseline quickly; history, alternatives and policy
-results invite debates nobody asked for and go stale. A review of a text its author had already
-checked found a dozen problems, two serious. [ETH, PHL]
+**Warnings.** A review of a text its author had already checked found a dozen problems, two
+serious. [ETH, PHL]
+
+## When the repo pins an unreleased ogcore
+
+**Principle.** A package index cannot depend on a git commit. If the calibration needs ogcore
+changes that are not yet released, a package published from it installs a released ogcore that
+cannot load it. Releasing is a step to take only on the user's go.
+
+**Examples**
+1. **Publish on release tags rather than on every merge**, with the pip install check run before
+   each release: main can then carry the pin for uv and installer users while the published
+   package waits for the ogcore release [ETH] (history: ETH).
+2. **Hold the merge** until ogcore releases the changes, then raise the dependency floor.
+
+**Check.** Does the repo publish on every merge to main? Does a plain `pip install` of the package
+load its packaged calibration into the installed ogcore (a smoke test that builds the
+specifications from the JSON with errors raised)?
 
 ## What the docs carry
 
@@ -53,6 +70,8 @@ upgrade, say what broke and give the resource-constraint error before and after.
 ## The multi-industry overlay
 
 A multi-industry calibration ships as its own generated file and leaves the single-industry
-default working. Its PR states how the capital shares were built (rescaled to the economy-wide
-share, with public capital taken out of capital, or `gamma_g` zero) so the reviewer need not ask
-(og-multi-industry-calibration). [PHL, ZAF]
+default working. Its PR states how the capital shares by industry were built (for example rescaled
+to the economy-wide share, built activity by activity on the single model's boundary, with public
+capital taken out of capital, or `gamma_g` zero) and how the overlay relates to the single-industry
+model, so the reviewer need not ask (og-multi-industry-calibration).
+[PHL, ZAF]
