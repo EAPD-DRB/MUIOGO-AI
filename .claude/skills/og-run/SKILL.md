@@ -103,6 +103,10 @@ Things that bite in a session with no one at the keyboard:
   check this first.
 - **Live data.** When online, some examples call `Calibration(p, update_from_api=True)`, which can
   overwrite curated values. Say whether the run was online.
+- **Dask's memory manager.** A run that hangs at random with zero tasks processing, stopped at
+  `client.scatter`, or that runs slow throughout: check whether your ogcore pauses Dask's memory
+  manager while solving (OG-Core PR #1316); if not, turn it off in the run script
+  (og-solver-diagnosis, class O).
 - **`uv run` re-syncs to the lockfile.** In an installer copy that changes nothing. Where ogcore
   differs from the lockfile, `uv run` silently swaps it; use `.venv/bin/python` and check
   `ogcore.__version__, ogcore.__file__` first.
@@ -139,7 +143,12 @@ steady state by continuation, and baseline plus reform take tens of minutes.
 For a change to a country repo or to OG-Core itself: commit it on a branch, install that branch into
 its own folder, and run the example there; install the base the same way and compare the saved
 outputs. Tests run in the same installed copies with the repo's own command (CI's `-m "not local"`,
-or `-m local` for the slow ones). Run one solve at a time when you compare timings.
+or `-m local` for the slow ones). Run one solve at a time when you compare timings. On a laptop the
+same solve varies by up to about 10% from run to run, so one run per side cannot rank a change of
+that size: repeat each side, reverse the order, and read Dask's per-task metrics
+(`scheduler.cumulative_worker_metrics`, `thread-cpu` against `thread-noncpu`) before putting a gap
+down to the code. On one model a 100-second gap traced to about 20–25 seconds of real cost; the rest
+was noise [ETH] (history: ETH).
 
 To test an unreleased OG-Core under a country model, pin it on a branch of the country repo
 (`[tool.uv.sources]` with the commit, `uv lock`, commit) and install that branch; installing it into
