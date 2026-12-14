@@ -21,6 +21,13 @@ them first; these rules still hold inside them.
 - **Results come only from these runs.** A run outside this path cannot be reproduced or compared,
   so its numbers do not count, as evidence of a failure or of a fix. To investigate, read the saved
   output (`OUTPUT_BASELINE`, `OUTPUT_REFORM`, the log) with the installed package's functions.
+- **A reform starts from its baseline.** OG-Core reads the baseline's saved output
+  (`baseline_dir`): the reform's steady state starts from the baseline's solution
+  (`reform_use_baseline_solution`, on by default), and its transition starts from the baseline's
+  first-year government debt, public capital and household wealth, so a reform's own
+  `initial_debt_ratio` and `initial_Kg_ratio` are not used. Run a reform against a baseline from the
+  same code and calibration, rerun it after any baseline rerun, and change starting conditions in
+  the baseline. Check: the reform's first-year `D`, `K_g` and `B` equal the baseline's.
 - **Expect a baseline in under ten minutes:** the steady state in seconds to a minute or two, the
   transition in about 5–7 minutes, with all cores busy. Much longer means something is wrong
   (og-solver-diagnosis).

@@ -58,7 +58,8 @@ Characterize which of these you have — they have different causes:
 - **Warnings then convergence** (e.g. `K_d has negative elements. Setting them positive`): the
   run "succeeded" but is telling you a constraint bound — a calibration smell, triage it.
 - **Infrastructure noise** (Dask `Key lost during replication`, `Falling back to serial`): not a
-  model failure; re-run before diagnosing anything.
+  model failure; re-run before diagnosing anything. A hang with zero tasks processing that stops
+  at `client.scatter` is not noise: taxonomy class O.
 
 Then classify against `references/failure-taxonomy.md` (read it now — it lists the observed
 classes, their signatures, and the known remedy for each). The step-by-step procedures for the
