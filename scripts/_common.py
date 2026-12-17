@@ -50,48 +50,103 @@ BOLD, DIM, RED, GREEN, YELLOW, RESET = (_c(c) for c in (
     "\033[1m", "\033[2m", "\033[91m", "\033[92m", "\033[93m", "\033[0m"))
 
 
+# Two kinds of output. Details ([PASS] lines, paths, commands) go to the log file always, and to
+# the screen only when VERBOSE is on. A command that prints a short summary instead (install.py
+# without --verbose) turns VERBOSE off; warnings and notes are then collected in NOTES and shown
+# under the summary line they belong to. Every other command keeps VERBOSE on.
+VERBOSE = True
+NOTES: list = []
+_LOG = {"file": None, "buffer": []}
+
+
+def log_to(path):
+    """Start writing every detail to `path` (appending), including what came before."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fh = open(path, "a", encoding="utf-8", errors="replace")
+    fh.write(f"\n===== {time.strftime('%Y-%m-%d %H:%M:%S')} =====\n")
+    for line in _LOG["buffer"]:
+        fh.write(line + "\n")
+    fh.flush()
+    _LOG["file"], _LOG["buffer"] = fh, []
+    return path
+
+
+def _strip(text):
+    import re
+    return re.sub(r"\033\[[0-9;]*m", "", text)
+
+
+def log_line(text):
+    clean = _strip(str(text))
+    if _LOG["file"]:
+        _LOG["file"].write(clean + "\n")
+        _LOG["file"].flush()
+    else:
+        _LOG["buffer"].append(clean)
+
+
+def detail(text=""):
+    """A line for the log, and for the screen in verbose mode."""
+    log_line(text)
+    if VERBOSE:
+        print(text, flush=True)
+
+
+def take_notes():
+    out = list(NOTES)
+    NOTES.clear()
+    return out
+
+
 def hr():
-    print(_THIN * 62)
+    detail(_THIN * 62)
 
 
 def hr_thick():
-    print(_THICK * 62)
+    detail(_THICK * 62)
 
 
 def section(title):
-    print()
+    detail()
     hr()
-    print(f"  {BOLD}{title}{RESET}")
+    detail(f"  {BOLD}{title}{RESET}")
     hr()
 
 
-def _line(tag, colour, text, detail=""):
-    tail = f"  {DIM}({detail}){RESET}" if detail else ""
-    print(f"  {colour}[{tag}]{RESET} {text}{tail}", flush=True)
+def _line(tag, colour, text, detail_text=""):
+    tail = f"  {DIM}({detail_text}){RESET}" if detail_text else ""
+    detail(f"  {colour}[{tag}]{RESET} {text}{tail}")
+    if not VERBOSE and tag in ("WARN", "FAIL"):
+        NOTES.append(f"{text}" + (f" ({detail_text})" if detail_text else ""))
 
 
-def ok(text, detail=""):
-    _line("PASS", GREEN, text, detail)
+def ok(text, detail_text=""):
+    _line("PASS", GREEN, text, detail_text)
 
 
-def warn(text, detail=""):
-    _line("WARN", YELLOW, text, detail)
+def warn(text, detail_text=""):
+    _line("WARN", YELLOW, text, detail_text)
 
 
-def fail(text, detail=""):
-    _line("FAIL", RED, text, detail)
+def fail(text, detail_text=""):
+    _line("FAIL", RED, text, detail_text)
 
 
-def skip(text, detail="already done"):
-    _line("SKIP", YELLOW, text, detail)
+def skip(text, detail_text="already done"):
+    _line("SKIP", YELLOW, text, detail_text)
 
 
 def note(text):
-    print(f"        {text}", flush=True)
+    detail(f"        {text}")
+    if not VERBOSE:
+        NOTES.append(f"  {text}")
 
 
 def show_cmd(text):
-    print(f"  {DIM}$ {text}{RESET}", flush=True)
+    detail(f"  {DIM}$ {text}{RESET}")
+    if not VERBOSE:
+        NOTES.append(f"  {text}")
 
 
 # ── questions ─────────────────────────────────────────────────────────────────
@@ -236,8 +291,12 @@ def spawn(cmd, *, cwd=None, env=None, log=None):
     """Start a process in its own group, so it and its children can be stopped together."""
     out = open(log, "a", encoding="utf-8", errors="replace") if log else subprocess.DEVNULL
     kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
-    return subprocess.Popen([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
-                            stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kwargs)
+    try:
+        return subprocess.Popen([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
+                                stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, **kwargs)
+    finally:
+        if out is not subprocess.DEVNULL:
+            out.close()          # the child has its own copy of the handle
 
 
 def stop_tree(pid):
@@ -357,6 +416,12 @@ def find_uv():
         if candidate.exists():
             return str(candidate)
     return None
+
+
+def short(path):
+    """A path as a person reads it: the home folder written as ~."""
+    p, home = str(path), str(Path.home())
+    return "~" + p[len(home):] if p == home or p.startswith(home + os.sep) else p
 
 
 def user_bin_dir():

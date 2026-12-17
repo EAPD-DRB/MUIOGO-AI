@@ -134,7 +134,7 @@ def launcher_values(path):
     # The client writes the Windows launcher in the console (OEM) code page, which cmd.exe reads;
     # older launchers are UTF-8 or the ANSI code page.
     import locale
-    for enc in (("oem", "utf-8", locale.getpreferredencoding(False)) if WINDOWS else ("utf-8",)):
+    for enc in (("utf-8", "oem", locale.getpreferredencoding(False)) if WINDOWS else ("utf-8",)):
         try:
             text = raw.decode(enc)
             break
@@ -496,7 +496,7 @@ def launcher_mentions(launcher, dest, trash):
     try:
         raw = Path(launcher).read_bytes()
         text = None
-        for enc in (("oem", "utf-8") if WINDOWS else ("utf-8",)):
+        for enc in (("utf-8", "oem") if WINDOWS else ("utf-8",)):
             try:
                 text = raw.decode(enc)
                 break

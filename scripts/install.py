@@ -63,12 +63,53 @@ def record(name, state, detail=""):
 
 
 def report():
-    print()
+    """Every step's PASS/SKIP/FAIL: on screen with --verbose, and always in install.log."""
+    c.detail()
     c.hr_thick()
-    print(f"  {c.BOLD}Install report{c.RESET}")
+    c.detail(f"  {c.BOLD}Install report{c.RESET}")
     c.hr_thick()
     for name, state, detail in STEPS:
         {"OK": c.ok, "SKIP": c.skip, "FAIL": c.fail}.get(state, c.warn)(name, detail)
+    c.take_notes()
+
+
+# The plain summary: one line per part, "label ....... result", details only with --verbose.
+WIDTH = 52
+OPEN = [False]          # a summary line has been started and waits for its result
+SUMMARY: dict = {}      # result words the steps leave for their summary line
+
+
+def begin(label):
+    c.log_line(f">> {label}")
+    if c.VERBOSE:
+        return
+    print(f"  {label} {'.' * max(3, WIDTH - len(label))} ", end="", flush=True)
+    OPEN[0] = True
+
+
+def end(result, colour=None):
+    c.log_line(f"<< {result}")
+    if c.VERBOSE:
+        return
+    print(f"{colour if colour is not None else c.GREEN}{result}{c.RESET}", flush=True)
+    OPEN[0] = False
+    for n in c.take_notes():
+        if n.startswith("  "):
+            print(f"         {n.strip()}")
+        else:
+            print(f"       {c.YELLOW}note:{c.RESET} {n}")
+
+
+def country_names(ai_dir, keys):
+    """'Philippines' for og-phl / clews-phl, from the country's CLEWs manifest when there is one."""
+    names = []
+    for key in keys:
+        iso = key.split("-", 1)[-1].upper()
+        try:
+            names.append(json.loads((ai_dir / "clews" / "countries" / f"{iso}.json").read_text())["name"])
+        except (OSError, ValueError, KeyError):
+            names.append(iso)
+    return ", ".join(names)
 
 
 class Stop(Exception):
@@ -80,9 +121,9 @@ def die(message):
 
 
 def step(number, title):
-    print()
+    c.detail()
     c.hr()
-    print(f"  {c.BOLD}Step {number} of 5: {title}{c.RESET}")
+    c.detail(f"  {c.BOLD}Step {number} of 5: {title}{c.RESET}")
     c.hr()
 
 
@@ -105,7 +146,8 @@ def existing_install():
     world = None
     raw = LAUNCHER.read_bytes()
     text = None
-    for enc in (("oem", "utf-8") if c.WINDOWS else ("utf-8",)):        # how the client writes it
+    for enc in (("utf-8", "oem") if c.WINDOWS else ("utf-8",)):     # strict UTF-8 first: a single-byte
+                                                                     # code page never fails to decode
         try:
             text = raw.decode(enc)
             break
@@ -222,7 +264,7 @@ def step_muiogo_ai(dest):
         c.ok(f"running from checkout: {ai_dir}")
     uv = c.find_uv()
     if not uv:
-        print("  installing uv (https://astral.sh/uv), which manages every environment here")
+        c.detail("  installing uv (https://astral.sh/uv), which manages every environment here")
         if c.WINDOWS:
             c.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command",
                    "irm https://astral.sh/uv/install.ps1 | iex"], check=False, capture=True)
@@ -292,6 +334,7 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
     if was_here:
         c.skip("MUIOGO install")
         record("muiogo", "SKIP", muiogo_dir)
+        SUMMARY["muiogo"] = "already installed"
     else:
         tmp = Path(tempfile.mkdtemp(prefix="muiogo-ai-"))
         CLEANUP.append(tmp)
@@ -311,8 +354,9 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
         cmd = _component_command(script, ["-Dest", dest, "-Yes"] + (["-NoDemoData"] if args.no_demo_data else []),
                                  ["--dest", dest, "--yes"] + (["--no-demo-data"] if args.no_demo_data else []))
         log = dest / "muiogo-install.log"
-        print(f"  installing (log: {log}); this takes a few minutes the first time")
+        c.detail(f"  installing (log: {log}); this takes a few minutes the first time")
         proc = c.spawn(cmd, env=env, log=log)
+        SERVER.append(proc)             # stopped on Ctrl+C or any failure, not left running
         deadline = time.time() + 900
         up = False
         while time.time() < deadline:
@@ -323,12 +367,14 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
                 break
             time.sleep(2)
         c.stop_tree(proc.pid)       # the app it auto-started, and anything else it left running
+        SERVER.remove(proc)
         if not up:
             if proc.poll() is not None:
                 die(f"MUIOGO's installer stopped without starting the app; see {log}")
             die(f"MUIOGO did not answer on port {args.port} within 15 minutes; see {log}")
         c.ok(f"MUIOGO installed; it answered on port {args.port}")
         record("muiogo", "OK", muiogo_dir)
+        SUMMARY["muiogo"] = "installed"
 
     pin_file = ai_dir / "scripts" / "MUIOGO_PIN"
     if pin_file.is_file():
@@ -343,6 +389,7 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
         elif was_here:
             c.warn(f"MUIOGO here is {branch} ({cur}), not the tested version {pin[:8]}; leaving it alone")
             c.note("It was already here, so it is yours to manage. For the tested version use a separate --dest.")
+            SUMMARY["muiogo"] = "already installed (your own version kept)"
             record("muiogo-pin", "SKIP", f"kept {branch} ({cur})")
         elif dirty:
             die(f"MUIOGO at {muiogo_dir} has uncommitted changes; not touching it")
@@ -377,6 +424,9 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
         record("og-registry", "OK", og_home / "og-state")
     else:
         record("og-registry", "FAIL", "an existing .env points elsewhere")
+    for solver in ("glpsol", "cbc"):
+        if not shutil.which(solver):
+            c.detail(f"  note: '{solver}' is not on PATH; MUIOGO uses the copy its installer set up")
     return muiogo_dir
 
 
@@ -386,6 +436,7 @@ def step_og(args, dest, og_home, og_keys):
     if not og_keys:
         step(3, "OG model(s): none requested (add them with --country or --og)")
         record("og-models", "SKIP", "none requested")
+        SUMMARY["og"] = "none chosen"
         return installed
     step(3, f"OG model(s): {', '.join(og_keys)} (OG-Core's own installer)")
     tmp = Path(tempfile.mkdtemp(prefix="og-install-"))
@@ -415,11 +466,13 @@ def step_og(args, dest, og_home, og_keys):
         imports = py is not None and c.run([py, "-c", f"import {import_name}"], check=False, capture=True).returncode == 0
         if imports:
             c.skip(f"{key} ({model_dir})")
+            SUMMARY.setdefault("og", "already installed")
         else:
+            SUMMARY["og"] = "installed"
             if model_dir.exists():
                 c.warn(f"{key} is present but does not import yet", "finishing the install")
             log = dest / f"og-install-{key}.log"
-            print(f"  installing {key} into {model_dir}; a full model environment takes several minutes")
+            c.detail(f"  installing {key} into {model_dir}; a full model environment takes several minutes")
             cmd = _component_command(script, ["-Repo", key, "-Dest", og_home / "og-models", "-Yes", "-NoLog"],
                                      ["--repo", key, "--dest", og_home / "og-models", "--yes", "--no-log"])
             r = c.run(cmd, env=c.clean_env(), log=log, check=False)
@@ -461,7 +514,7 @@ def update_model(key, model_dir, dest):
         c.ok(f"{key} already at the latest version ({after})")
         record(f"update-{key}", "OK", f"already current ({after})")
         return
-    print(f"  {key}: {before} -> {after}, updating its environment (a few minutes)")
+    c.detail(f"  {key}: {before} -> {after}, updating its environment (a few minutes)")
     r = c.run([c.find_uv() or "uv", "sync", "--extra", "dev"], cwd=model_dir, env=c.clean_env(), log=log, check=False)
     if r.returncode == 0:
         c.ok(f"{key} updated {before} -> {after}")
@@ -476,6 +529,7 @@ def step_link(args, dest, og_home, models):
     if args.no_link:
         step(4, "the OG-CLEWS link: skipped (--no-link)")
         record("ogclews-link", "SKIP", "--no-link")
+        SUMMARY["link"] = "skipped (--no-link)"
         return None
     step(4, "the OG-CLEWS link (its own setup)")
     link_dir = dest / "ogclews-link"
@@ -497,6 +551,7 @@ def step_link(args, dest, og_home, models):
             die(f"registering {m['key']} with the link failed; see {log}")
         c.ok(f"{m['key']} registered with the link")
     record("ogclews-link", "OK", link_dir)
+    SUMMARY["link"] = "installed" + (", connected to " + ", ".join(m["key"].upper() for m in models) if models else "")
     return link_dir
 
 
@@ -549,10 +604,11 @@ def install_clews(args, dest, ai_dir, clews_keys):
             c.skip(case)
             installed.append((key, case))
             record(key, "SKIP", case)
+            SUMMARY.setdefault("clews", "already installed")
             continue
         src = m["source"]
         base = f"https://raw.githubusercontent.com/{src['owner']}/{src['repo']}/{src['ref']}/{src['dir']}"
-        print(f"  downloading {archive} from {src['owner']}/{src['repo']}")
+        c.detail(f"  downloading {archive} from {src['owner']}/{src['repo']}")
         zpath = c.download(f"{base}/{archive}", dest / archive)
         sums = None
         if src.get("sha256sums"):
@@ -581,6 +637,7 @@ def install_clews(args, dest, ai_dir, clews_keys):
         c.ok(f"case installed in MUIOGO: {case}")
         installed.append((key, case))
         record(key, "OK", case)
+        SUMMARY["clews"] = "installed"
     return installed
 
 
@@ -731,7 +788,7 @@ def add_to_shell_profile(directory):
     try:
         text = profile.read_text(encoding="utf-8") if profile.exists() else ""
         if ".local/bin" in text:
-            return profile
+            return None          # already set up there (or deliberately otherwise): leave it alone
         with open(profile, "a", encoding="utf-8") as fh:
             fh.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
         return profile
@@ -822,16 +879,38 @@ def parse(argv):
     ap.add_argument("--skills-tool", choices=["claude", "codex", "both"], help="assistant for the skills")
     ap.add_argument("-y", "--yes", action="store_true",
                     help="answer yes to every question except the install folder (give --dest for that)")
+    ap.add_argument("-v", "--verbose", action="store_true",
+                    help="show every detail of each step and its PASS/FAIL (always written to install.log)")
     ap.add_argument("--port", type=int, default=None,
                     help=f"port for this installation (default {DEFAULT_PORT}; a repair keeps the one it has)")
     return ap.parse_args(argv)
 
 
+def _uninstall_hint(dest, ai_dir):
+    """The uninstall command with its full path, so it works from any folder (the closing message
+    says to run it from the home folder: Windows cannot move a folder a terminal is sitting in)."""
+    script = ai_dir / "scripts" / ("uninstall.ps1" if c.WINDOWS else "uninstall.sh")
+    if c.WINDOWS:
+        return f'powershell -ExecutionPolicy Bypass -File "{script}"'
+    return c.short(script)
+
+
 def main(argv=None):
     args = parse(argv if argv is not None else sys.argv[1:])
+    c.VERBOSE = args.verbose
     started = time.time()
+    dest = ai_dir = None
     try:
         dest, og_home = preflight(args)
+        log = c.log_to(dest / "install.log")
+        if not c.VERBOSE:
+            print()
+            print(f"  Installing MUIOGO-AI in {c.short(dest)}")
+            print("  The first time takes about 10 to 15 minutes. To see every detail, add --verbose.")
+            print()
+            for n in c.take_notes():
+                print(f"  {c.YELLOW}note:{c.RESET} {n.strip()}")
+        begin("1/5  Assistant tools (MUIOGO-AI)")
         uv, ai_dir, runtime, runtime_muiogo = step_muiogo_ai(dest)
         og_keys, clews_keys = resolve_countries(args, ai_dir)
         if args.update:
@@ -841,38 +920,63 @@ def main(argv=None):
                     og_keys.append(key)
             if not og_keys:
                 c.warn(f"--update: no OG models found under {og_home / 'og-models'}")
+        end("ready")
+        begin("2/5  MUIOGO, the modelling app")
         muiogo_dir = step_muiogo(args, dest, og_home, ai_dir, uv)
+        end(SUMMARY.get("muiogo", "ready"))
+        og_names = country_names(ai_dir, og_keys)
+        begin(f"3/5  Economy model: {og_names} (OG)" if og_keys else "3/5  Economy models (OG)")
         models = step_og(args, dest, og_home, og_keys)
+        end(SUMMARY.get("og", "ready"))
+        begin("4/5  Link between the energy and economy models")
         link_dir = step_link(args, dest, og_home, models)
+        end(SUMMARY.get("link", "ready"))
+        clews_names = country_names(ai_dir, clews_keys)
+        begin(f"5/5  Energy model: {clews_names} (CLEWs)" if clews_keys else "5/5  Energy models (CLEWs)")
         step(5, "Register with MUIOGO and check everything")
         CURRENT[0] = "verify"
         start_server(muiogo_dir, og_home, args.port, dest)
         clews_cases = install_clews(args, dest, ai_dir, clews_keys)
+        end(SUMMARY.get("clews", "installed" if clews_keys else "none chosen"))
+        begin("Final check: a test run, and all parts connect")
         register_og(args, og_home, models)
         if args.no_verify:
             record("verify", "SKIP", "--no-verify")
+            SUMMARY["verify"] = "skipped (--no-verify)"
         else:
             verify(args, dest, og_home, muiogo_dir, link_dir, models)
         cleanup()
+        failed_so_far = any(state == "FAIL" for _, state, _ in STEPS)
+        end(SUMMARY.get("verify", "problems found" if failed_so_far else "passed"),
+            c.RED if failed_so_far else None)
+        begin("The muiogo-ai command")
         manifest = write_manifest(dest, og_home, muiogo_dir, runtime, link_dir, models, clews_cases, args.port)
         write_launcher(dest, og_home, runtime_muiogo, manifest, args.port)
-    except Stop as e:
+        launcher_ok = any(n == "launcher" and st == "OK" for n, st, _ in STEPS)
+        end("ready" if launcher_ok else "not written", None if launcher_ok else c.YELLOW)
+    except (Stop, KeyboardInterrupt, Exception) as e:  # noqa: BLE001 -- every failure gets a plain account
         cleanup()
-        print(f"{c.RED}ERROR:{c.RESET} {e}", file=sys.stderr)
-        record(CURRENT[0], "FAIL", str(e).splitlines()[0])
+        interrupted = isinstance(e, KeyboardInterrupt)
+        if OPEN[0]:
+            print(f"{c.RED}{'stopped' if interrupted else 'FAILED'}{c.RESET}")
+            OPEN[0] = False
+        if interrupted:
+            print("\n  Stopped. Run the same command again to continue from where it stopped.")
+            return 130
+        message = str(e) if isinstance(e, Stop) else f"an unexpected problem in step '{CURRENT[0]}': {e}"
+        record(CURRENT[0], "FAIL", message.splitlines()[0])
         report()
-        print("\n  Running the installer again is safe: finished steps are skipped.")
-        return 1
-    except KeyboardInterrupt:
-        cleanup()
-        print("\n  Stopped. Running the installer again resumes where it left off.")
-        return 130
-    except Exception as e:  # noqa: BLE001 -- an unexpected error still gets the report and a clean exit
-        cleanup()
-        print(f"{c.RED}ERROR:{c.RESET} unexpected problem in step '{CURRENT[0]}': {e}", file=sys.stderr)
-        record(CURRENT[0], "FAIL", str(e))
-        report()
-        print("\n  Running the installer again is safe: finished steps are skipped.")
+        notes = c.take_notes()
+        print()
+        print(f"  {c.RED}What went wrong:{c.RESET} {message.splitlines()[0]}")
+        for line in message.splitlines()[1:]:
+            print(f"  {line.strip()}")
+        for n in notes:
+            print(f"  {n.strip()}")
+        if dest is not None and (dest / "install.log").is_file():
+            print(f"  Every detail of this attempt is in {c.short(dest / 'install.log')}")
+        print("  Nothing is lost. Fix the problem above if there is one, then run the same command")
+        print("  again: it continues from where it stopped.")
         return 1
 
     report()
@@ -881,25 +985,25 @@ def main(argv=None):
     minutes, seconds = divmod(int(time.time() - started), 60)
     print()
     if failed:
-        print(f"  {c.RED}{c.BOLD}{failed} step(s) failed: this installation is NOT verified.{c.RESET}")
-        print("  Review the report above. Running the installer again is safe: finished steps are skipped.")
-        print(f"  Workspace : {dest}")
+        print(f"  {c.RED}{c.BOLD}{failed} part(s) did not pass: this installation is NOT ready.{c.RESET}")
+        print(f"  See the notes above. Every detail is in {c.short(dest / 'install.log')}.")
+        print("  Running the same command again is safe: finished parts are skipped.")
         return 1
-    uninstall = (r"powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1" if c.WINDOWS
-                 else "./scripts/uninstall.sh")
-    home_dir = dest / "MUIOGO-AI"
-    print(f"  {c.GREEN}{c.BOLD}MUIOGO-AI is installed and verified{c.RESET} ({minutes} min {seconds} s).")
-    print(f"  Everything lives in {dest}; you never need to type that path.")
+    work_dir = c.short(dest / "MUIOGO-AI")
+    print(f"  {c.GREEN}{c.BOLD}MUIOGO-AI is ready{c.RESET} ({minutes} min {seconds} s).")
     print()
-    print("  To start working, open a NEW terminal and run:")
+    print("  To start, open a NEW terminal window (so it finds the new muiogo-ai command) and type:")
     print()
-    print(f"      cd \"{home_dir}\"")
-    print("      claude          (or: codex)")
+    print(f"      cd {work_dir}")
+    print("      claude")
     print()
-    print("  then ask in plain language, for example \"what can I do here?\" or")
-    print("  \"run the Philippines baseline\". The assistant finds everything itself.")
+    print('  Type "codex" instead of "claude" if Codex is your assistant; either one must already be')
+    print("  installed on this computer. Then ask in plain words, for example: \"What can I do here?\"")
     print()
-    print(f"  Remove it later : {uninstall}  (moves everything aside; deletes nothing)")
+    print("  Check the installation at any time with:   muiogo-ai status")
+    print("  To remove it, open a terminal in your home folder and run:")
+    print(f"      {_uninstall_hint(dest, ai_dir)}")
+    print("  It moves everything aside and deletes nothing.")
     return 0
 
 
