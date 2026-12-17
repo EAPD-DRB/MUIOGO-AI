@@ -108,7 +108,8 @@ def country_names(ai_dir, keys):
         try:
             names.append(json.loads((ai_dir / "clews" / "countries" / f"{iso}.json").read_text())["name"])
         except (OSError, ValueError, KeyError):
-            names.append(iso)
+            entry = _CATALOG.get(f"og-{iso.lower()}") or {}
+            names.append(entry.get("description") or iso)
     return ", ".join(names)
 
 
@@ -306,17 +307,49 @@ def step_muiogo_ai(dest):
     return uv, ai_dir, runtime, muiogo
 
 
+_CATALOG: dict = {}
+
+
+def og_catalog():
+    """OG-Core's catalogue of country models, {key: entry}; read once."""
+    if not _CATALOG:
+        try:
+            _CATALOG.update({r["key"]: r for r in json.loads(c.fetch_text(OG_CATALOG))["repos"]})
+        except (RuntimeError, ValueError, KeyError) as e:
+            die(f"could not read OG-Core's list of country models (is the internet reachable?): {e}")
+    return _CATALOG
+
+
 def resolve_countries(args, ai_dir):
+    """--country installs whatever exists for each country: its OG economy model (from OG-Core's
+    catalogue) and its CLEWs energy model (from MUIOGO-AI's list of published cases). Coupling
+    needs both, but either one alone is useful; a country with neither is an error."""
     og_keys = [k.strip() for k in (args.og or "").split(",") if k.strip() and k.strip() != "none"]
     clews_keys = [k.strip() for k in (args.clews or "").split(",") if k.strip()]
-    for iso in [x.strip().upper() for x in (args.country or "").split(",") if x.strip()]:
-        if not (ai_dir / "clews" / "countries" / f"{iso}.json").is_file():
-            known = sorted(p.stem for p in (ai_dir / "clews" / "countries").glob("*.json"))
-            die(f"'{iso}' is not a country this installer can set up yet. "
-                f"Available: {', '.join(known) or 'none'} (use the three-letter code, e.g. --country PHL).")
-        og_keys.append(f"og-{iso.lower()}")
-        clews_keys.append(f"clews-{iso.lower()}")
-    if args.country:
+    isos = [x.strip().upper() for x in (args.country or "").split(",") if x.strip()]
+    if isos:
+        catalog = og_catalog()
+        clews_dir = ai_dir / "clews" / "countries"
+        for iso in isos:
+            og_key = f"og-{iso.lower()}"
+            has_og = og_key in catalog
+            has_clews = (clews_dir / f"{iso}.json").is_file()
+            if not (has_og or has_clews):
+                og_list = ", ".join(f"{r.get('description', k)} ({k[3:].upper()})" for k, r in sorted(catalog.items())
+                                    if k != "og-core")
+                clews_list = ", ".join(country_names(ai_dir, [f"clews-{p.stem.lower()}"]) + f" ({p.stem})"
+                                       for p in sorted(clews_dir.glob("*.json")))
+                die(f"'{iso}' is not a country these models cover yet. "
+                    f"Economy models (OG): {og_list or 'none'}. Energy models (CLEWs): {clews_list or 'none'}.")
+            name = country_names(ai_dir, [og_key if has_og else f"clews-{iso.lower()}"])
+            if has_og:
+                og_keys.append(og_key)
+            else:
+                c.warn(f"{name}: no OG economy model is published yet", "installing its energy model only")
+            if has_clews:
+                clews_keys.append(f"clews-{iso.lower()}")
+            else:
+                c.warn(f"{name}: no CLEWs energy model is published here yet", "installing its economy model only")
         c.ok(f"countries: OG {', '.join(og_keys) or 'none'}; CLEWs {', '.join(clews_keys) or 'none'}")
     return list(dict.fromkeys(og_keys)), list(dict.fromkeys(clews_keys))
 
@@ -444,10 +477,7 @@ def step_og(args, dest, og_home, og_keys):
     tmp = Path(tempfile.mkdtemp(prefix="og-install-"))
     CLEANUP.append(tmp)
     script = c.download(OG_INSTALLER, tmp / Path(OG_INSTALLER).name)
-    try:
-        catalog = {r["key"]: r for r in json.loads(c.fetch_text(OG_CATALOG))["repos"]}
-    except (RuntimeError, ValueError, KeyError) as e:
-        die(f"could not read the OG model catalogue: {e}")
+    catalog = og_catalog()
     for key in og_keys:
         if key == "og-core":
             c.skip("og-core", "a dependency of every country model, not something to run")
@@ -863,12 +893,14 @@ def parse(argv):
         description="Install MUIOGO-AI: MUIOGO, OG country models and the OG-CLEWS link, then check it all works.",
         epilog=f"""examples:
   {launcher}                                          MUIOGO, solvers and demo data
-  {launcher} --country PHL                            plus the Philippine OG model and CLEWs case
+  {launcher} --country PHL                            plus the Philippines' economy (OG) and energy (CLEWs) models
+  {launcher} --country PHL,ETH                        ...and Ethiopia's economy model (it has no CLEWs model yet)
   {launcher} --country PHL --yes --skills-tool claude hands-free, skills installed
   {launcher} --og og-zaf,og-idn --no-link             two OG models, no link
   {launcher} --update                                 update the installed OG models""")
     ap.add_argument("--dest", help="where the installation lives (asked if not given; default ~/muiogoai)")
-    ap.add_argument("--country", help="countries to set up, comma-separated (e.g. PHL): the OG model and the CLEWs case")
+    ap.add_argument("--country", help="countries to set up, comma-separated (e.g. PHL,ETH): each one's OG economy model "
+                                      "and CLEWs energy model, whichever exist")
     ap.add_argument("--og", help="OG models only (og-phl,og-eth,...); 'none' for none")
     ap.add_argument("--clews", help="CLEWs countries only (clews-phl,...)")
     ap.add_argument("--case", help="a specific CLEWs case instead of the recommended one")
