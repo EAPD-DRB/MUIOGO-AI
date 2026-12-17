@@ -262,9 +262,13 @@ def write_launcher(path, world_file, state_home, muiogo_exe=None):
     own = Path(_sys.prefix) / ("Scripts" if os.name == "nt" else "bin") / (
         "muiogo.exe" if os.name == "nt" else "muiogo")
     exe = muiogo_exe or (own if own.exists() else None) or shutil.which("muiogo") or own
-    body = (WINDOWS_LAUNCHER if os.name == "nt" else POSIX_LAUNCHER).format(
-        world_file=_quote(world_file), state_home=_quote(state_home),
-        muiogo=_quote(exe) if os.name != "nt" else exe)
+    if os.name == "nt":
+        # cmd.exe takes `set "NAME=value"` literally: shell quoting here would become part of
+        # the path, and the launcher could never find its installation.
+        body = WINDOWS_LAUNCHER.format(world_file=world_file, state_home=state_home, muiogo=exe)
+    else:
+        body = POSIX_LAUNCHER.format(world_file=_quote(world_file), state_home=_quote(state_home),
+                                     muiogo=_quote(exe))
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(body)
     if os.name != "nt":
