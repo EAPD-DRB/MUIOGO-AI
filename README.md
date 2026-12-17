@@ -26,7 +26,12 @@ If you don't have git yet, install it first (once):
 |---|---|---|
 | `xcode-select --install` | `winget install --id Git.Git -e`, then close PowerShell and open a new one | `sudo apt install git` |
 
-Then download MUIOGO-AI and go into it:
+Then go to your home folder, download MUIOGO-AI there and go into it (starting in the home
+folder matters on Windows, where a terminal can open in a protected system folder):
+
+```bash
+cd ~
+```
 
 ```bash
 git clone https://github.com/EAPD-DRB/MUIOGO-AI.git

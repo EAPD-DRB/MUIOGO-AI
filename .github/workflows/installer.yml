@@ -85,3 +85,53 @@ jobs:
             ${{ runner.temp }}/muiogoai*/*.log
             ${{ runner.temp }}/muiogoai*/manifest.json
           if-no-files-found: ignore
+
+  getter:
+    # The one-line way in, as a new user pastes it: get.ps1 / get.sh from this commit. On
+    # Windows the runner's own git is hidden first, so the getter has to fetch git itself.
+    name: one-line getter on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      MUIOGO_AI_REPO: https://github.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}.git
+      MUIOGO_AI_BRANCH: ${{ github.head_ref || github.ref_name }}
+      RAW: https://raw.githubusercontent.com/${{ github.event.pull_request.head.repo.full_name || github.repository }}/${{ github.event.pull_request.head.sha || github.sha }}/scripts
+    steps:
+      - name: Get and install (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: curl -fsSL "$RAW/get.sh" | sh -s -- --country PHL --dest "$RUNNER_TEMP/muiogoai" --yes --no-skills
+
+      - name: Get and install on Windows with no git, in Windows PowerShell 5.1
+        if: runner.os == 'Windows'
+        shell: powershell
+        env:
+          MPLCONFIGDIR: ${{ runner.temp }}\mpl-fresh
+        run: |
+          $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
+          if (Get-Command git -ErrorAction SilentlyContinue) { throw "git is still visible; the test would not prove anything" }
+          & ([scriptblock]::Create((Invoke-RestMethod "$env:RAW/get.ps1"))) --country PHL --dest "$env:RUNNER_TEMP\muiogoai" --yes --no-skills
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\MinGit\cmd\git.exe")) { throw "git did not come from the getter" }
+
+      - name: The muiogo-ai command finds the installation (macOS, Linux)
+        if: runner.os != 'Windows'
+        run: ~/.local/bin/muiogo-ai status
+
+      - name: The muiogo-ai command finds the installation (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: '"%USERPROFILE%\.local\bin\muiogo-ai.cmd" status'
+
+      - name: Keep the logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: getter-logs-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/muiogoai*/*.log
+            ${{ runner.temp }}/muiogoai*/manifest.json
+          if-no-files-found: ignore
