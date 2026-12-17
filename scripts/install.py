@@ -549,9 +549,18 @@ def step_og(args, dest, og_home, og_keys):
             cmd = _component_command(script, ["-Repo", key, "-Dest", og_home / "og-models", "-Yes", "-NoLog"],
                                      ["--repo", key, "--dest", og_home / "og-models", "--yes", "--no-log"])
             r = c.run(cmd, env=c.clean_env(), log=log, check=False)
-            if r.returncode != 0:
-                die(f"OG-Core's installer failed for {key}; see {log}")
             py = c.venv_python(model_dir)
+            if r.returncode != 0:
+                # OG-Core's Windows installer ends with an import check that Windows PowerShell 5.1
+                # fails on ANY line Python writes to stderr, harmless ones included (matplotlib's
+                # "building the font cache" on a machine's first import). That check is its last
+                # step, so a model that imports here is fully installed.
+                imports_now = py is not None and c.run([py, "-c", f"import {import_name}"],
+                                                       check=False, capture=True).returncode == 0
+                if not imports_now:
+                    die(f"OG-Core's installer failed for {key}; see {log}")
+                c.detail(f"  note: OG-Core's installer reported a problem for {key}, but the model imports; "
+                         "this is the known harmless stderr message on Windows (see the log)")
         if py is None or c.run([py, "-c", f"import {import_name}"], check=False, capture=True).returncode != 0:
             c.warn(f"{key} still does not import after a full install")
             c.note(f"Log: {dest / f'og-install-{key}.log'}")
