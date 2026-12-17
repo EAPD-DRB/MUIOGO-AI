@@ -157,6 +157,10 @@ function Get-MuiogoAI {
     Write-Host '  words, for example: "What can I do here?"'
     Write-Host ""
     Write-Host "  Later, in a new window:  cd $(if ($work) { $work.Replace($HOME, '~') } else { '~\muiogoai\MUIOGO-AI' })   then   claude"
+    Write-Host ""
+    Write-Host "  To remove it, open a window in your home folder and run:"
+    Write-Host "      powershell -ExecutionPolicy Bypass -File `"$(Join-Path $Target 'scripts\uninstall.ps1')`""
+    Write-Host "  It moves everything aside and deletes nothing."
 }
 
 Get-MuiogoAI -InstallerArgs $args

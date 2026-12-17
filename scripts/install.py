@@ -1126,10 +1126,9 @@ def main(argv=None):
     print(f"  {c.GREEN}{c.BOLD}MUIOGO-AI is ready{c.RESET} ({minutes} min {seconds} s).")
     print()
     if c.WINDOWS and os.environ.get("MUIOGO_AI_GETTER"):
-        # Started by the one-line getter, which runs in the person's own window and finishes
-        # there: it puts muiogo-ai on that window's PATH and moves it to the working folder.
-        print("  To remove it later, open a terminal in your home folder and run:")
-        print(f"      {_uninstall_hint(dest, ai_dir)}")
+        # Started by the one-line getter, which runs in the person's own window and has the last
+        # words there: it puts muiogo-ai on that window's PATH, moves it to the working folder,
+        # and says how to start and how to remove.
         return 0
     print("  To start, open a NEW terminal window (so it finds the new muiogo-ai command) and type:")
     print()
