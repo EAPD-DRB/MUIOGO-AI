@@ -311,7 +311,9 @@ def resolve_countries(args, ai_dir):
     clews_keys = [k.strip() for k in (args.clews or "").split(",") if k.strip()]
     for iso in [x.strip().upper() for x in (args.country or "").split(",") if x.strip()]:
         if not (ai_dir / "clews" / "countries" / f"{iso}.json").is_file():
-            die(f"no CLEWs manifest for {iso} (clews/countries/{iso}.json)")
+            known = sorted(p.stem for p in (ai_dir / "clews" / "countries").glob("*.json"))
+            die(f"'{iso}' is not a country this installer can set up yet. "
+                f"Available: {', '.join(known) or 'none'} (use the three-letter code, e.g. --country PHL).")
         og_keys.append(f"og-{iso.lower()}")
         clews_keys.append(f"clews-{iso.lower()}")
     if args.country:
