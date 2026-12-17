@@ -13,6 +13,11 @@
 function Get-MuiogoAI {
     param([string[]]$InstallerArgs)
 
+    # Messages programs such as git write to stderr are not errors here: results are judged by
+    # exit codes. A window (or a profile) set to stop on any error would otherwise end the getter
+    # at git's first progress line; this setting only lasts inside this function.
+    $ErrorActionPreference = "Continue"
+
     $Repo   = if ($env:MUIOGO_AI_REPO)   { $env:MUIOGO_AI_REPO }   else { "https://github.com/EAPD-DRB/MUIOGO-AI.git" }
     $Branch = if ($env:MUIOGO_AI_BRANCH) { $env:MUIOGO_AI_BRANCH } else { "main" }
     $Target = Join-Path $HOME "MUIOGO-AI"
