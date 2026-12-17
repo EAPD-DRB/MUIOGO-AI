@@ -551,7 +551,7 @@ def step_link(args, dest, og_home, models):
             die(f"registering {m['key']} with the link failed; see {log}")
         c.ok(f"{m['key']} registered with the link")
     record("ogclews-link", "OK", link_dir)
-    SUMMARY["link"] = "installed" + (", connected to " + ", ".join(m["key"].upper() for m in models) if models else "")
+    SUMMARY["link"] = "ready" + (", connected to " + ", ".join(m["key"].upper() for m in models) if models else "")
     return link_dir
 
 
@@ -788,7 +788,7 @@ def add_to_shell_profile(directory):
     try:
         text = profile.read_text(encoding="utf-8") if profile.exists() else ""
         if ".local/bin" in text:
-            return None          # already set up there (or deliberately otherwise): leave it alone
+            return profile       # already set up there (or deliberately otherwise): leave it alone
         with open(profile, "a", encoding="utf-8") as fh:
             fh.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
         return profile
@@ -812,7 +812,7 @@ def write_launcher(dest, og_home, runtime_muiogo, manifest, port):
         if c.WINDOWS and add_to_user_path_windows(LAUNCHER.parent):
             c.ok(f"added {LAUNCHER.parent} to your PATH", "open a new terminal for it to take effect")
         elif profile:
-            c.ok(f"added {LAUNCHER.parent} to your PATH in {profile}", "open a new terminal for it to take effect")
+            c.ok(f"{LAUNCHER.parent} is on your PATH through {profile}", "new terminals find muiogo-ai")
         else:
             c.warn(f"{LAUNCHER.parent} is not on your PATH")
             if c.WINDOWS:
@@ -902,11 +902,16 @@ def main(argv=None):
     dest = ai_dir = None
     try:
         dest, og_home = preflight(args)
-        log = c.log_to(dest / "install.log")
+        repairing = (dest / "manifest.json").is_file()
+        c.log_to(dest / "install.log")
         if not c.VERBOSE:
             print()
-            print(f"  Installing MUIOGO-AI in {c.short(dest)}")
-            print("  The first time takes about 10 to 15 minutes. To see every detail, add --verbose.")
+            if repairing:
+                print(f"  Checking MUIOGO-AI in {c.short(dest)}: finished parts are skipped, missing ones added.")
+            else:
+                print(f"  Installing MUIOGO-AI in {c.short(dest)}")
+                print("  The first time takes about 10 to 15 minutes.")
+            print("  To see every detail, add --verbose.")
             print()
             for n in c.take_notes():
                 print(f"  {c.YELLOW}note:{c.RESET} {n.strip()}")
