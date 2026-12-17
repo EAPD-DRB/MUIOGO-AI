@@ -16,6 +16,7 @@ function Get-MuiogoAI {
     $Repo   = if ($env:MUIOGO_AI_REPO)   { $env:MUIOGO_AI_REPO }   else { "https://github.com/EAPD-DRB/MUIOGO-AI.git" }
     $Branch = if ($env:MUIOGO_AI_BRANCH) { $env:MUIOGO_AI_BRANCH } else { "main" }
     $Target = Join-Path $HOME "MUIOGO-AI"
+    $Shown  = "~\MUIOGO-AI"
 
     # Windows PowerShell 5.1 can default to old TLS; GitHub needs 1.2. Progress bars make
     # downloads in 5.1 many times slower.
@@ -80,9 +81,9 @@ function Get-MuiogoAI {
         git -C $Target pull --ff-only --quiet 2>$null | Out-Null
         if ($LASTEXITCODE -ne 0) {
             Write-Host "kept as it is" -ForegroundColor Yellow
-            Write-Host "       note: $Target has changes of its own, so it was not updated."
+            Write-Host "       note: $Shown has changes of its own, so it was not updated."
         } else {
-            Write-Host "up to date ($Target)"
+            Write-Host "up to date ($Shown)"
         }
     } elseif (Test-Path $Target) {
         Write-Host "FAILED" -ForegroundColor Red
@@ -99,7 +100,7 @@ function Get-MuiogoAI {
             Write-Host "  then paste the same line again."
             return
         }
-        Write-Host "downloaded ($Target)"
+        Write-Host "downloaded ($Shown)"
     }
 
     # -- 3. the installer ------------------------------------------------------------------

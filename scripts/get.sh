@@ -12,6 +12,7 @@ set -u
 REPO="${MUIOGO_AI_REPO:-https://github.com/EAPD-DRB/MUIOGO-AI.git}"
 BRANCH="${MUIOGO_AI_BRANCH:-main}"
 TARGET="$HOME/MUIOGO-AI"
+SHOWN="~/MUIOGO-AI"
 
 DOTS="...................................................."
 line() { printf '  %s %s ' "$1" "$(printf '%s' "$DOTS" | cut -c1-$((52 - ${#1})))"; }
@@ -64,17 +65,17 @@ esac
 line "MUIOGO-AI"
 if [ -d "$TARGET/.git" ]; then
     if git -C "$TARGET" pull --ff-only --quiet >/dev/null 2>&1; then
-        echo "up to date ($TARGET)"
+        echo "up to date ($SHOWN)"
     else
         echo "kept as it is"
-        echo "       note: $TARGET has changes of its own, so it was not updated."
+        echo "       note: $SHOWN has changes of its own, so it was not updated."
     fi
 elif [ -e "$TARGET" ]; then
     fail "$TARGET already exists and is not a copy of MUIOGO-AI." "Move or rename it, then paste the same line again."
 else
     git clone --quiet --branch "$BRANCH" "$REPO" "$TARGET" >/dev/null 2>&1 \
         || fail "could not download MUIOGO-AI from $REPO." "Check the internet connection, then paste the same line again."
-    echo "downloaded ($TARGET)"
+    echo "downloaded ($SHOWN)"
 fi
 
 # -- 3. the installer --------------------------------------------------------------------
