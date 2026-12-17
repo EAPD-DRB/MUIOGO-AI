@@ -395,6 +395,41 @@ def resolve_countries(args, ai_dir):
     return list(dict.fromkeys(og_keys)), list(dict.fromkeys(clews_keys))
 
 
+def follow_pin(name, repo_dir, pin, fresh, after=None):
+    """Bring a component the installation owns to its tested version (`pin`), on every run.
+
+    Moved only when it has no changes of its own and is on the version the installer left it at
+    (detached at a tested commit, or the default branch a first clone lands on): a component
+    someone switched to another branch, or edited, is kept as it is, with a note. A fetch that
+    fails (no internet) keeps the current version on a repair, and stops a first install.
+    `after` runs once the version moved (e.g. re-syncing its environment). Returns the summary
+    word, or None when nothing changed."""
+    cur = c.git_ref(repo_dir) or "?"
+    if cur.startswith(pin[:8]) or pin.startswith(cur):
+        c.ok(f"{name} at the tested version {pin[:8]}")
+        return None
+    branch = c.run(["git", "-C", repo_dir, "rev-parse", "--abbrev-ref", "HEAD"], check=False, capture=True).stdout.strip()
+    dirty = c.run(["git", "-C", repo_dir, "status", "--porcelain", "--untracked-files=no"],
+                  check=False, capture=True).stdout.strip()
+    if dirty or branch not in ("HEAD", "main", "master"):
+        why = "has changes of its own" if dirty else f"was switched to the branch '{branch}'"
+        c.warn(f"{name} {why}; kept at {cur}, not moved to the tested version {pin[:8]}")
+        record(f"version: {name}", "SKIP", f"kept {cur}")
+        return "kept your version"
+    fetched = c.run(["git", "-C", repo_dir, "fetch", "--quiet", "origin"], check=False, capture=True)
+    moved = c.run(["git", "-C", repo_dir, "checkout", "--quiet", "--detach", pin], check=False, capture=True)
+    if moved.returncode != 0:
+        reason = (moved.stderr or fetched.stderr or "").strip().splitlines()[-1:] or ["unknown"]
+        if fresh:
+            die(f"could not move {name} to the tested version {pin[:8]}: {reason[0]}")
+        c.warn(f"could not update {name} to the tested version {pin[:8]} ({reason[0]})", "kept the current one")
+        return "kept the current version (could not update)"
+    if after:
+        after()
+    c.ok(f"{name} moved to the tested version {pin[:8]}")
+    return "updated to the tested version"
+
+
 def _component_command(script, ps_args, sh_args):
     """How to run a component's own installer on this system."""
     if c.WINDOWS:
@@ -454,30 +489,13 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
 
     pin_file = ai_dir / "scripts" / "MUIOGO_PIN"
     if pin_file.is_file():
-        pin = pin_file.read_text().strip()
-        cur = c.git_ref(muiogo_dir) or "?"
-        branch = c.run(["git", "-C", muiogo_dir, "rev-parse", "--abbrev-ref", "HEAD"],
-                       check=False, capture=True).stdout.strip() or "?"
-        dirty = c.run(["git", "-C", muiogo_dir, "status", "--porcelain", "--untracked-files=no"],
-                      check=False, capture=True).stdout.strip()
-        if cur.startswith(pin[:8]) or pin.startswith(cur):
-            c.ok(f"MUIOGO at the tested version {pin[:8]}")
-        elif was_here:
-            c.warn(f"MUIOGO here is {branch} ({cur}), not the tested version {pin[:8]}; leaving it alone")
-            c.note("It was already here, so it is yours to manage. For the tested version use a separate --dest.")
-            SUMMARY["muiogo"] = "already installed (your own version kept)"
-            record("muiogo-pin", "SKIP", f"kept {branch} ({cur})")
-        elif dirty:
-            die(f"MUIOGO at {muiogo_dir} has uncommitted changes; not touching it")
-        else:
-            c.run(["git", "-C", muiogo_dir, "fetch", "--quiet", "origin"], check=False, capture=True)
-            r = c.run(["git", "-C", muiogo_dir, "checkout", "--quiet", "--detach", pin], check=False, capture=True)
-            if r.returncode != 0:
-                die(f"could not move MUIOGO to the tested version {pin[:8]}: {r.stderr.strip()}")
+        def resync():
             r = c.run([uv, "sync", "-q"], cwd=muiogo_dir, env=c.clean_env(), check=False, capture=True)
             if r.returncode != 0:
-                die(f"could not update MUIOGO's environment at {pin[:8]}:\n{r.stderr.strip()[-800:]}")
-            c.ok(f"MUIOGO moved to the tested version {pin[:8]}")
+                die(f"could not update MUIOGO's environment:\n{r.stderr.strip()[-800:]}")
+        word = follow_pin("MUIOGO", muiogo_dir, pin_file.read_text().strip(), fresh=not was_here, after=resync)
+        if word and was_here:
+            SUMMARY["muiogo"] = word
 
     # This installation's OG registry goes into MUIOGO's own .env, which MUIOGO reads however
     # it is started, so it never shares (and displaces) the registry of another MUIOGO on the
@@ -621,6 +639,11 @@ def step_link(args, dest, og_home, models):
         r = c.run(["git", "clone", "--quiet", LINK_REPO, link_dir], check=False, capture=True)
         if r.returncode != 0:
             die(f"could not download the OG-CLEWS link: {r.stderr.strip()}")
+    link_word = None
+    pin_file = THIS_REPO / "scripts" / "LINK_PIN"
+    if pin_file.is_file():
+        link_word = follow_pin("the link", link_dir, pin_file.read_text().strip(),
+                               fresh=not (link_dir / ".venv").is_dir())
     log = dest / "link-setup.log"
     setup = [sys.executable, link_dir / "scripts" / "setup.py"]
     if c.run(setup, cwd=link_dir, env=c.clean_env(), log=log, check=False).returncode:
@@ -633,7 +656,8 @@ def step_link(args, dest, og_home, models):
             die(f"registering {m['key']} with the link failed; see {log}")
         c.ok(f"{m['key']} registered with the link")
     record("ogclews-link", "OK", link_dir)
-    SUMMARY["link"] = "ready" + (", connected to " + ", ".join(m["key"].upper() for m in models) if models else "")
+    SUMMARY["link"] = (link_word or "ready") + (", connected to " + ", ".join(m["key"].upper() for m in models)
+                                                if models else "")
     return link_dir
 
 
