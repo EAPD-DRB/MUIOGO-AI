@@ -100,6 +100,12 @@ def end(result, colour=None):
             print(f"       {c.YELLOW}note:{c.RESET} {n}")
 
 
+def say_notes():
+    """Print waiting notes now, e.g. the reason for a question about to be asked."""
+    for n in c.take_notes():
+        print(f"      {n.strip()}" if n.startswith("  ") else f"  {c.YELLOW}note:{c.RESET} {n}")
+
+
 def country_names(ai_dir, keys):
     """'Philippines' for og-phl / clews-phl, from the country's CLEWs manifest when there is one."""
     names = []
@@ -207,6 +213,19 @@ def choose_dest(args):
 # ── steps ─────────────────────────────────────────────────────────────────────
 
 
+def keep_what_is_installed(args, dest):
+    """A re-run that names no models keeps checking the ones this installation already has."""
+    try:
+        m = json.loads((dest / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    og = [x["key"] for x in m.get("og_models", []) if x.get("key")]
+    clews = [x["key"] for x in m.get("clews_cases", []) if x.get("key")]
+    args.og = ",".join(og) or None
+    args.clews = ",".join(clews) or None
+    c.detail(f"  re-checking what is installed: OG {args.og or 'none'}; CLEWs {args.clews or 'none'}")
+
+
 def preflight(args):
     CURRENT[0] = "preflight"
     c.section("Preflight")
@@ -228,6 +247,7 @@ def preflight(args):
         c.warn(f"{dest} already exists and does not look like a MUIOGO-AI installation:")
         for entry in sorted(dest.iterdir())[:5]:
             c.note(entry.name)
+        say_notes()
         if not c.prompt_yn("Install into it anyway?", False, args.yes):
             print("      Nothing installed. Pick another folder with --dest, or run again and type one.")
             sys.exit(0)
@@ -250,6 +270,7 @@ def preflight(args):
     if tree:
         c.warn(f"{dest} is inside the git repository at {tree}")
         c.note("Model data does not belong in a checkout: `git clean -fdx` there would delete it.")
+        say_notes()
         if not c.prompt_yn("Install into a git working tree anyway?", False, args.yes):
             print("      Nothing installed.")
             sys.exit(0)
@@ -314,13 +335,31 @@ def step_muiogo_ai(dest):
 _CATALOG: dict = {}
 
 
+def _catalog_copy():
+    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache") if c.WINDOWS else Path.home() / ".cache"
+    return base / "muiogo-ai" / "og-catalog.json"
+
+
 def og_catalog():
-    """OG-Core's catalogue of country models, {key: entry}; read once."""
+    """OG-Core's catalogue of country models, {key: entry}; read once. A copy is kept, so a
+    repair without internet still knows the models."""
     if not _CATALOG:
+        copy = _catalog_copy()
         try:
-            _CATALOG.update({r["key"]: r for r in json.loads(c.fetch_text(OG_CATALOG))["repos"]})
+            text = c.fetch_text(OG_CATALOG)
+            repos = json.loads(text)["repos"]
+            try:
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_text(text, encoding="utf-8")
+            except OSError:
+                pass
         except (RuntimeError, ValueError, KeyError) as e:
-            die(f"could not read OG-Core's list of country models (is the internet reachable?): {e}")
+            try:
+                repos = json.loads(copy.read_text(encoding="utf-8"))["repos"]
+                c.detail(f"  OG-Core's list of country models could not be read ({e}); using the saved copy")
+            except (OSError, ValueError, KeyError):
+                die(f"could not read OG-Core's list of country models (is the internet reachable?): {e}")
+        _CATALOG.update({r["key"]: r for r in repos})
     return _CATALOG
 
 
@@ -365,12 +404,17 @@ def country_table(ai_dir):
     return lines
 
 
+_COUNTRIES: list = []
+
+
 def resolve_countries(args, ai_dir):
     """--country installs whatever exists for each country: its OG economy model (from OG-Core's
     catalogue) and its CLEWs energy model (from MUIOGO-AI's list of published cases). Coupling
     needs both, but either one alone is useful; a country with neither is an error."""
     og_keys = [k.strip() for k in (args.og or "").split(",") if k.strip() and k.strip() != "none"]
     clews_keys = [k.strip() for k in (args.clews or "").split(",") if k.strip()]
+    if _COUNTRIES:
+        return _COUNTRIES[0]
     isos = [x.strip().upper() for x in (args.country or "").split(",") if x.strip()]
     if isos:
         catalog = og_catalog()
@@ -392,15 +436,16 @@ def resolve_countries(args, ai_dir):
             else:
                 c.warn(f"{name}: no CLEWs energy model is published here yet", "installing its economy model only")
         c.ok(f"countries: OG {', '.join(og_keys) or 'none'}; CLEWs {', '.join(clews_keys) or 'none'}")
-    return list(dict.fromkeys(og_keys)), list(dict.fromkeys(clews_keys))
+    _COUNTRIES.append((list(dict.fromkeys(og_keys)), list(dict.fromkeys(clews_keys))))
+    return _COUNTRIES[0]
 
 
 def follow_pin(name, repo_dir, pin, fresh, after=None):
     """Bring a component the installation owns to its tested version (`pin`), on every run.
 
-    Moved only when it has no changes of its own and is on the version the installer left it at
-    (detached at a tested commit, or the default branch a first clone lands on): a component
-    someone switched to another branch, or edited, is kept as it is, with a note. A fetch that
+    Moved only when it has no changes or commits of its own and is on the version the installer
+    left it at (detached at a tested commit, or the default branch a first clone lands on): a
+    component someone switched to another branch, edited or committed to is kept, with a note. A fetch that
     fails (no internet) keeps the current version on a repair, and stops a first install.
     `after` runs once the version moved (e.g. re-syncing its environment). Returns the summary
     word, or None when nothing changed."""
@@ -408,15 +453,24 @@ def follow_pin(name, repo_dir, pin, fresh, after=None):
     if cur.startswith(pin[:8]) or pin.startswith(cur):
         c.ok(f"{name} at the tested version {pin[:8]}")
         return None
-    branch = c.run(["git", "-C", repo_dir, "rev-parse", "--abbrev-ref", "HEAD"], check=False, capture=True).stdout.strip()
-    dirty = c.run(["git", "-C", repo_dir, "status", "--porcelain", "--untracked-files=no"],
-                  check=False, capture=True).stdout.strip()
-    if dirty or branch not in ("HEAD", "main", "master"):
-        why = "has changes of its own" if dirty else f"was switched to the branch '{branch}'"
+    def git(*a):
+        return c.run(["git", "-C", repo_dir, *a], check=False, capture=True)
+    branch = git("rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
+    dirty = git("status", "--porcelain", "--untracked-files=no").stdout.strip()
+    fetched = git("fetch", "--quiet", "origin")
+    own_commits = False
+    if fetched.returncode == 0 and not dirty:
+        if branch == "HEAD":        # detached: its commit should be on some branch of origin
+            own_commits = not git("branch", "-r", "--contains", "HEAD").stdout.strip()
+        elif branch in ("main", "master"):
+            ahead = git("rev-list", "--count", f"origin/{branch}..HEAD").stdout.strip()
+            own_commits = ahead not in ("", "0")
+    if dirty or own_commits or branch not in ("HEAD", "main", "master"):
+        why = ("has changes of its own" if dirty else "has commits of its own" if own_commits
+               else f"was switched to the branch '{branch}'")
         c.warn(f"{name} {why}; kept at {cur}, not moved to the tested version {pin[:8]}")
         record(f"version: {name}", "SKIP", f"kept {cur}")
         return "kept your version"
-    fetched = c.run(["git", "-C", repo_dir, "fetch", "--quiet", "origin"], check=False, capture=True)
     moved = c.run(["git", "-C", repo_dir, "checkout", "--quiet", "--detach", pin], check=False, capture=True)
     if moved.returncode != 0:
         reason = (moved.stderr or fetched.stderr or "").strip().splitlines()[-1:] or ["unknown"]
@@ -449,7 +503,11 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
     else:
         tmp = Path(tempfile.mkdtemp(prefix="muiogo-ai-"))
         CLEANUP.append(tmp)
-        script = c.download(MUIOGO_INSTALLER, tmp / Path(MUIOGO_INSTALLER).name)
+        pin_path = ai_dir / "scripts" / "MUIOGO_PIN"
+        url = MUIOGO_INSTALLER
+        if pin_path.is_file():          # the installer of the tested version, not today's
+            url = url.replace("/main/", "/" + pin_path.read_text().strip() + "/")
+        script = c.download(url, tmp / Path(url).name)
         env = c.clean_env({"PORT": args.port})
         if not c.WINDOWS:
             # MUIOGO's installer opens a browser when it finishes; these no-op stand-ins for
@@ -461,7 +519,7 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
                 (shim / name).chmod(0o755)
             env["PATH"] = f"{shim}{os.pathsep}{env.get('PATH', '')}"
         else:
-            c.note("MUIOGO's own installer may open a browser tab when it finishes; you can close it.")
+            c.detail("  MUIOGO's own installer may open a browser tab when it finishes; it can be closed.")
         cmd = _component_command(script, ["-Dest", dest, "-Yes"] + (["-NoDemoData"] if args.no_demo_data else []),
                                  ["--dest", dest, "--yes"] + (["--no-demo-data"] if args.no_demo_data else []))
         log = dest / "muiogo-install.log"
@@ -496,6 +554,8 @@ def step_muiogo(args, dest, og_home, ai_dir, uv):
         word = follow_pin("MUIOGO", muiogo_dir, pin_file.read_text().strip(), fresh=not was_here, after=resync)
         if word and was_here:
             SUMMARY["muiogo"] = word
+        if was_here and word != "updated to the tested version":
+            resync()                    # repairs an environment a failed or interrupted run left behind
 
     # This installation's OG registry goes into MUIOGO's own .env, which MUIOGO reads however
     # it is started, so it never shares (and displaces) the registry of another MUIOGO on the
@@ -533,9 +593,14 @@ def step_og(args, dest, og_home, og_keys):
         SUMMARY["og"] = "none chosen"
         return installed
     step(3, f"OG model(s): {', '.join(og_keys)} (OG-Core's own installer)")
-    tmp = Path(tempfile.mkdtemp(prefix="og-install-"))
-    CLEANUP.append(tmp)
-    script = c.download(OG_INSTALLER, tmp / Path(OG_INSTALLER).name)
+    _script = []
+
+    def og_installer():             # fetched only when a model needs installing
+        if not _script:
+            tmp = Path(tempfile.mkdtemp(prefix="og-install-"))
+            CLEANUP.append(tmp)
+            _script.append(c.download(OG_INSTALLER, tmp / Path(OG_INSTALLER).name))
+        return _script[0]
     catalog = og_catalog()
     for key in og_keys:
         if key == "og-core":
@@ -564,7 +629,7 @@ def step_og(args, dest, og_home, og_keys):
                 c.warn(f"{key} is present but does not import yet", "finishing the install")
             log = dest / f"og-install-{key}.log"
             c.detail(f"  installing {key} into {model_dir}; a full model environment takes several minutes")
-            cmd = _component_command(script, ["-Repo", key, "-Dest", og_home / "og-models", "-Yes", "-NoLog"],
+            cmd = _component_command(og_installer(), ["-Repo", key, "-Dest", og_home / "og-models", "-Yes", "-NoLog"],
                                      ["--repo", key, "--dest", og_home / "og-models", "--yes", "--no-log"])
             r = c.run(cmd, env=c.clean_env(), log=log, check=False)
             py = c.venv_python(model_dir)
@@ -893,8 +958,12 @@ def add_to_shell_profile(directory):
     line = 'export PATH="$HOME/.local/bin:$PATH"  # added by the MUIOGO-AI installer'
     try:
         text = profile.read_text(encoding="utf-8") if profile.exists() else ""
-        if ".local/bin" in text:
-            return profile       # already set up there (or deliberately otherwise): leave it alone
+        def sets_path(ln):
+            ln = ln.strip()
+            return (not ln.startswith("#") and ".local/bin" in ln
+                    and ("PATH" in ln or ln.endswith(".local/bin/env") or ln.endswith('.local/bin/env"')))
+        if any(sets_path(ln) for ln in text.splitlines()):
+            return profile       # already set up there (uv's own line counts): leave it alone
         with open(profile, "a", encoding="utf-8") as fh:
             fh.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
         return profile
@@ -946,14 +1015,14 @@ def offer_skills(args, ai_dir):
     elif c.prompt_yn("Also install a copy for your other projects?", False, args.yes):
         r = c.run([sys.executable, ai_dir / "scripts" / "install_skills.py", *extra], check=False)
         if r.returncode:
-            c.warn("the skills installer did not finish", "run it again when convenient")
+            print("  The skills installer did not finish; run it again when convenient.")
         decided = True
     else:
         decided = False
     if not decided:
         print("  Kept in the repository only; they work whenever you open it there.")
         launcher = "install-skills.ps1" if c.WINDOWS else "install-skills.sh"
-        c.note(f"To add them to your other projects later: {ai_dir / 'scripts' / launcher}")
+        print(f"  To add them to your other projects later: {ai_dir / 'scripts' / launcher}")
 
 
 # ── main ──────────────────────────────────────────────────────────────────────
@@ -1022,9 +1091,10 @@ def main(argv=None):
     try:
         if args.country:                 # a typo in a country code stops here, before anything starts
             resolve_countries(args, THIS_REPO)
-            c.take_notes()
         dest, og_home = preflight(args)
         repairing = (dest / "manifest.json").is_file()
+        if repairing and not (args.country or args.og or args.clews):
+            keep_what_is_installed(args, dest)
         c.log_to(dest / "install.log")
         if not c.VERBOSE:
             print()
@@ -1048,6 +1118,8 @@ def main(argv=None):
             if not og_keys:
                 c.warn(f"--update: no OG models found under {og_home / 'og-models'}")
         end("ready")
+        if c.WINDOWS and not c.VERBOSE and not (dest / "MUIOGO" / "API" / "app.py").is_file():
+            print(f"  {c.YELLOW}note:{c.RESET} MUIOGO's own installer may open a browser tab; you can close it.")
         begin("2/5  MUIOGO, the modelling app")
         muiogo_dir = step_muiogo(args, dest, og_home, ai_dir, uv)
         end(SUMMARY.get("muiogo", "ready"))
@@ -1097,9 +1169,9 @@ def main(argv=None):
             print()
             return 2
         message = str(e) if isinstance(e, Stop) else f"an unexpected problem in step '{CURRENT[0]}': {e}"
+        notes = c.take_notes()          # before report(), whose own lines would replace them
         record(CURRENT[0], "FAIL", message.splitlines()[0])
         report()
-        notes = c.take_notes()
         print()
         print(f"  {c.RED}What went wrong:{c.RESET} {message.splitlines()[0]}")
         for line in message.splitlines()[1:]:

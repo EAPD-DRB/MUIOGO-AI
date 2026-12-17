@@ -33,14 +33,25 @@ function Get-MuiogoAI {
     Write-Host ""
 
     # -- 1. git ----------------------------------------------------------------------------
+    $earlier = Join-Path $env:LOCALAPPDATA "Programs\MinGit\cmd"
+    if (-not (Get-Command git -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $earlier "git.exe"))) {
+        $env:Path = "$earlier;$env:Path"         # unpacked by an earlier run; this window had not seen it yet
+    }
     if (Get-Command git -ErrorAction SilentlyContinue) {
         Write-Host "  git .................................................. found"
     } else {
         Write-Host -NoNewline "  git .................................................. "
         try {
             $arch = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "arm64" } else { "64-bit" }
-            $release = Invoke-RestMethod "https://api.github.com/repos/git-for-windows/git/releases/latest" -Headers @{ "User-Agent" = "MUIOGO-AI-getter" }
+            try {
+                $release = Invoke-RestMethod "https://api.github.com/repos/git-for-windows/git/releases/latest" -Headers @{ "User-Agent" = "MUIOGO-AI-getter" }
+            } catch {
+                $code = 0; try { $code = [int]$_.Exception.Response.StatusCode } catch {}
+                if ($code -eq 403 -or $code -eq 429) { throw "GitHub is busy (too many downloads from this network in the last hour); try again in an hour" }
+                throw "could not reach GitHub to find git ($($_.Exception.Message)); check the internet connection"
+            }
             $asset = $release.assets | Where-Object { $_.name -match "^MinGit-[\d.]+-$arch\.zip$" } | Select-Object -First 1
+            if (-not $asset) { $asset = $release.assets | Where-Object { $_.name -match "^MinGit-[\d.]+-64-bit\.zip$" } | Select-Object -First 1 }
             if (-not $asset) { throw "no MinGit download for $arch in Git for Windows' latest release" }
             $want = $null
             if ($asset.digest -and $asset.digest.StartsWith("sha256:")) { $want = $asset.digest.Substring(7) }
@@ -69,6 +80,10 @@ function Get-MuiogoAI {
                 $key.SetValue("Path", $new, $kind)
             }
             $key.Close()
+            # Setting (then removing) a user variable through .NET announces the change to
+            # Windows, so windows opened from now on see the new PATH without signing out.
+            [Environment]::SetEnvironmentVariable("MUIOGO_AI_REFRESH", "1", "User")
+            [Environment]::SetEnvironmentVariable("MUIOGO_AI_REFRESH", $null, "User")
             if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "git was unpacked to $gitDir but does not run" }
             Write-Host "installed (Git for Windows $($release.tag_name), for you only)"
         } catch {
@@ -109,8 +124,10 @@ function Get-MuiogoAI {
         } elseif ($pulled) {
             Write-Host "up to date ($Shown)"
         } else {
+            $changes = git -C $Target status --porcelain --untracked-files=no 2>$null
+            $why = if ($changes) { "has changes of its own" } else { "could not be updated (no internet, or it was switched to another version)" }
             Write-Host "kept as it is" -ForegroundColor Yellow
-            Write-Host "       note: $Shown has changes of its own, so it was not updated."
+            Write-Host "       note: $Shown $why; the installer runs from it as it is."
         }
     } elseif (Test-Path $Target) {
         Write-Host "FAILED" -ForegroundColor Red
@@ -131,11 +148,16 @@ function Get-MuiogoAI {
     }
 
     # -- 3. the installer ------------------------------------------------------------------
-    if (-not $InstallerArgs -or $InstallerArgs.Count -eq 0) { $InstallerArgs = @("--country", "PHL") }
+    # With nothing given: a first install sets up the Philippines; a re-run checks what is there.
+    $installedAlready = Test-Path (Join-Path $HOME ".local\bin\muiogo-ai.cmd")
+    if ((-not $InstallerArgs -or $InstallerArgs.Count -eq 0) -and -not $installedAlready) { $InstallerArgs = @("--country", "PHL") }
     $env:MUIOGO_AI_GETTER = "1"          # the installer leaves the last words to this window
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Target "scripts\install.ps1") @InstallerArgs
-    $code = $LASTEXITCODE
-    Remove-Item Env:\MUIOGO_AI_GETTER -ErrorAction SilentlyContinue
+    try {
+        & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Target "scripts\install.ps1") @InstallerArgs
+        $code = $LASTEXITCODE
+    } finally {
+        Remove-Item Env:\MUIOGO_AI_GETTER -ErrorAction SilentlyContinue
+    }
     if ($code -ne 0) { return }
 
     # This text runs in your own window, so it can finish the job here: muiogo-ai works in this
@@ -146,7 +168,8 @@ function Get-MuiogoAI {
         $status = muiogo-ai status --json 2>$null | Out-String | ConvertFrom-Json
         if ($status.workspace) { $work = Join-Path $status.workspace "MUIOGO-AI" }
     } catch {}
-    if ($work -and (Test-Path $work)) { Set-Location $work }
+    if (-not ($work -and (Test-Path $work))) { return }     # nothing was installed (e.g. a question answered No)
+    Set-Location $work
     Write-Host ""
     Write-Host "  This window is ready: it is in the MUIOGO-AI folder, and the muiogo-ai command works here."
     Write-Host "  Type:"

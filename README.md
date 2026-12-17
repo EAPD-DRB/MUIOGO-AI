@@ -9,25 +9,51 @@ Works on macOS, Linux and Windows.
 
 ## Install (about 15 minutes)
 
-The same three steps on every computer. Each grey box is one command: copy it, paste it,
-press Enter.
+Open a terminal, paste one line, press Enter. Nothing to set up first and no administrator
+rights: it gets git if the computer has none, downloads MUIOGO-AI into your home folder and
+installs everything (MUIOGO, the Philippines' economy and energy models, the OG-CLEWS link),
+then checks it all works.
 
-### 1. Open a terminal
-
-- **macOS:** press Cmd+Space, type `Terminal`, press Enter.
+**Open a terminal:**
 - **Windows:** press the Windows key, type `PowerShell`, press Enter.
+- **macOS:** press Cmd+Space, type `Terminal`, press Enter.
 - **Linux:** open your terminal application.
 
-### 2. Get git and MUIOGO-AI
+**Windows:**
 
-If you don't have git yet, install it first (once):
+```powershell
+irm https://raw.githubusercontent.com/EAPD-DRB/MUIOGO-AI/main/scripts/get.ps1 | iex
+```
+
+**macOS or Linux:**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/EAPD-DRB/MUIOGO-AI/main/scripts/get.sh | sh
+```
+
+On a Mac without developer tools, macOS opens a window offering to install them (they include
+git): click Install, and the line carries on by itself. On Linux without git, it tells you the
+one command to install it.
+
+For other countries, add them at the end. Windows:
+`& ([scriptblock]::Create((irm https://raw.githubusercontent.com/EAPD-DRB/MUIOGO-AI/main/scripts/get.ps1))) --country PHL,ETH`;
+macOS or Linux: `curl -fsSL .../get.sh | sh -s -- --country PHL,ETH`.
+
+Pasting the same line again later updates MUIOGO-AI and checks the installation: finished parts
+are skipped, missing or broken ones fixed.
+
+### If the one line does not work: the same thing by hand
+
+#### 1. Get git (once)
 
 | macOS | Windows | Linux (Debian/Ubuntu) |
 |---|---|---|
 | `xcode-select --install` | `winget install --id Git.Git -e`, then close PowerShell and open a new one | `sudo apt install git` |
 
-Then go to your home folder, download MUIOGO-AI there and go into it (starting in the home
-folder matters on Windows, where a terminal can open in a protected system folder):
+#### 2. Get MUIOGO-AI
+
+Go to your home folder, download MUIOGO-AI there and go into it (starting in the home folder
+matters on Windows, where a terminal can open in a protected system folder):
 
 ```bash
 cd ~
@@ -41,10 +67,10 @@ git clone https://github.com/EAPD-DRB/MUIOGO-AI.git
 cd MUIOGO-AI
 ```
 
-If the first command says **"destination path 'MUIOGO-AI' already exists"**, you already
-have a copy: run `cd MUIOGO-AI` and then `git pull` to bring it up to date.
+If the clone says **"destination path 'MUIOGO-AI' already exists"**, you already have a copy:
+run `cd MUIOGO-AI` and then `git pull` to bring it up to date.
 
-### 3. Install
+#### 3. Install
 
 macOS or Linux:
 
