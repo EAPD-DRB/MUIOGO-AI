@@ -181,6 +181,8 @@ def prompt_yn(prompt, default=False, assume_yes=False):
     if assume_yes:
         print(f"  {prompt} {opts} {DIM}(auto: yes){RESET}")
         return True
+    print()
+    print("  >>> YOUR TURN <<<")
     while True:
         ans = ask(f"  {prompt} {opts} ")
         if ans is None:

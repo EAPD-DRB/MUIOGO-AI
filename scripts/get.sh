@@ -17,6 +17,12 @@ SHOWN="~/MUIOGO-AI"
 DOTS="...................................................."
 line() { printf '  %s %s ' "$1" "$(printf '%s' "$DOTS" | cut -c1-$((52 - ${#1})))"; }
 fail() { printf 'FAILED\n\n  What went wrong: %s\n' "$1"; [ $# -gt 1 ] && printf '  %s\n' "$2"; exit 1; }
+# Anything the person has to do shows like this, so it cannot be missed among the progress lines.
+your_turn() {
+    printf '\n  >>> YOUR TURN <<<\n'
+    for msg in "$@"; do printf '  %s\n' "$msg"; done
+    printf '\n'
+}
 
 echo
 echo "  Getting MUIOGO-AI"
@@ -26,33 +32,66 @@ echo
 line "git"
 case "$(uname -s)" in
     Darwin)
-        # /usr/bin/git exists even without the developer tools (it only offers to install
-        # them), so ask whether the tools are there rather than whether `git` is.
-        if xcode-select -p >/dev/null 2>&1 && git --version >/dev/null 2>&1; then
-            echo "found"
-        else
-            if xcode-select -p >/dev/null 2>&1; then
-                # The tools are there but git does not run: almost always Xcode's licence,
-                # which only an administrator can accept. Waiting would not help.
-                fail "the developer tools are installed, but git does not run yet." \
-                     "Usually Xcode's licence has not been accepted. Run: sudo xcodebuild -license accept   then paste the same line again."
+        # Apple's developer tools hold git. /usr/bin/git exists without them (it only offers to
+        # install them), so ask whether a working git is there in one of the two places it lives.
+        CLT=/Library/Developer/CommandLineTools
+        git_ok() {
+            if xcode-select -p >/dev/null 2>&1 && git --version >/dev/null 2>&1; then return 0; fi
+            # The command line tools work on their own when the selected Xcode does not (moved,
+            # deleted, or its licence never accepted): use them, no password needed.
+            if [ -x "$CLT/usr/bin/git" ] && DEVELOPER_DIR="$CLT" "$CLT/usr/bin/git" --version >/dev/null 2>&1; then
+                DEVELOPER_DIR="$CLT"; export DEVELOPER_DIR; return 0
             fi
-            echo "needed"
-            echo
-            echo "  macOS asks to install its developer tools, which include git."
-            echo "  In the window that opens, click Install (it takes a few minutes); this waits for it."
-            echo "  If you clicked Cancel, press Ctrl+C and paste the same line again."
-            xcode-select --install >/dev/null 2>&1 || true
+            return 1
+        }
+        if git_ok; then
+            echo "found"
+        elif xcode-select -p >/dev/null 2>&1 && git --version 2>&1 | grep -qi "licen"; then
+            # Only Xcode is here, and its licence was never accepted: one command, which needs
+            # the Mac's administrator password.
+            echo "needs you"
+            your_turn "Xcode's licence has to be accepted once. Type your Mac password below and" \
+                      "press Enter (nothing shows while you type)."
+            sudo xcodebuild -license accept </dev/tty || {
+                line "git"
+                fail "the licence was not accepted (wrong password, or this account is not an administrator)." \
+                     "Ask an administrator to run: sudo xcodebuild -license accept   then paste the same line again."
+            }
+            git_ok || { line "git"; fail "git still does not run after accepting the licence." \
+                        "Install the command line tools with: xcode-select --install   then paste the same line again."; }
+            line "git"
+            echo "ready"
+        else
+            echo "needs you"
+            if ! xcode-select --install >/dev/null 2>&1; then
+                fail "macOS did not offer to install its developer tools (which include git)." \
+                     "Get 'Command Line Tools for Xcode' from https://developer.apple.com/download/all/   then paste the same line again."
+            fi
+            your_turn "A macOS window has opened: \"Install Command Line Developer Tools\"." \
+                      "Click Install, then Agree. It takes about 5 to 15 minutes; this carries on by itself."
             waited=0
-            until xcode-select -p >/dev/null 2>&1 && git --version >/dev/null 2>&1; do
-                sleep 10
-                waited=$((waited + 10))
+            seen=no
+            gone=0
+            until git_ok; do
+                sleep 5
+                waited=$((waited + 5))
+                # The window closed without installing (Cancel): say so instead of waiting. Only
+                # once the window was seen, so a slow start is never taken for a cancel.
+                if pgrep -f "Install Command Line Developer Tools" >/dev/null 2>&1; then seen=yes; gone=0
+                else gone=$((gone + 5)); fi
+                if [ "$seen" = yes ] && [ "$gone" -ge 15 ] && ! git_ok; then
+                    line "git"
+                    fail "the developer tools were not installed (the window was closed or cancelled)." \
+                         "Paste the same line again and click Install in the window that opens."
+                fi
                 if [ "$waited" -ge 3600 ]; then
                     line "git"
                     fail "the developer tools were not installed within an hour." \
-                         "Install them with: xcode-select --install   then paste the same line again."
+                         "Paste the same line again and click Install in the window that opens."
                 fi
             done
+            echo "  Thanks: the developer tools are installed. Carrying on."
+            echo
             line "git"
             echo "installed"
         fi

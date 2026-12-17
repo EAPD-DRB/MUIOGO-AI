@@ -114,7 +114,10 @@ def country_names(ai_dir, keys):
         try:
             names.append(json.loads((ai_dir / "clews" / "countries" / f"{iso}.json").read_text())["name"])
         except (OSError, ValueError, KeyError):
-            entry = _CATALOG.get(f"og-{iso.lower()}") or {}
+            try:
+                entry = og_catalog().get(f"og-{iso.lower()}") or {}
+            except Stop:
+                entry = {}
             names.append(entry.get("description") or iso)
     return ", ".join(names)
 
@@ -201,6 +204,8 @@ def choose_dest(args):
         c.ok(f"existing installation: {existing}", "repairing or completing it")
         return existing
     default = Path.home() / "muiogoai"
+    print()
+    print("  >>> YOUR TURN <<<")
     print("  Everything installs into one folder: MUIOGO, the country models and about")
     print("  4 GB of data. The location is permanent: it cannot be moved later without")
     print("  reinstalling. Press Enter to accept the suggested folder, or type another.")
