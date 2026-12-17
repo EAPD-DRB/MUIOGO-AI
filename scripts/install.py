@@ -320,6 +320,47 @@ def og_catalog():
     return _CATALOG
 
 
+def _has_multi_industry(entry):
+    """Does the country's OG repository ship a multi-industry parameter file? None if unknown."""
+    url = f"https://api.github.com/repos/{entry['owner']}/{entry['repo']}/contents/{entry['package']}"
+    try:
+        listing = json.loads(c.fetch_text(url, attempts=2))
+    except (RuntimeError, ValueError):
+        return None
+    names = [x.get("name", "") for x in listing if isinstance(x, dict)]
+    return any(n.endswith(".json") and ("multi" in n.lower()) for n in names)
+
+
+def country_table(ai_dir):
+    """Every country these models cover, with what exists for it, as printable lines."""
+    catalog = og_catalog()
+    clews_dir = ai_dir / "clews" / "countries"
+    isos = {k[3:].upper() for k in catalog if k != "og-core"} | {p.stem.upper() for p in clews_dir.glob("*.json")}
+    rows = []
+    for iso in sorted(isos):
+        entry = catalog.get(f"og-{iso.lower()}")
+        has_clews = (clews_dir / f"{iso}.json").is_file()
+        name = country_names(ai_dir, [f"og-{iso.lower()}" if entry else f"clews-{iso.lower()}"])
+        if entry and has_clews:
+            multi = _has_multi_industry(entry)
+            couple = ("yes" if multi else "no: economy model has one industry" if multi is False
+                      else "check after install")
+        elif entry:
+            couple = "no: no energy model yet"
+        else:
+            couple = "no: no economy model yet"
+        rows.append((name, iso, "yes" if entry else "-", "yes" if has_clews else "-", couple))
+    head = ("Country", "Code", "Economy model (OG)", "Energy model (CLEWs)", "Can be coupled")
+    widths = [max(len(r[i]) for r in rows + [head]) for i in range(5)]
+    fmt = "  " + "   ".join(f"{{:<{w}}}" for w in widths)
+    lines = [fmt.format(*head).rstrip()] + [fmt.format(*r).rstrip() for r in rows]
+    lines.append("")
+    lines.append("  Install with --country and the code, e.g. --country PHL or --country PHL,ETH. Coupling needs")
+    lines.append("  both models, and an economy model with electricity as its own industry (checked again when")
+    lines.append("  you run the link).")
+    return lines
+
+
 def resolve_countries(args, ai_dir):
     """--country installs whatever exists for each country: its OG economy model (from OG-Core's
     catalogue) and its CLEWs energy model (from MUIOGO-AI's list of published cases). Coupling
@@ -335,12 +376,8 @@ def resolve_countries(args, ai_dir):
             has_og = og_key in catalog
             has_clews = (clews_dir / f"{iso}.json").is_file()
             if not (has_og or has_clews):
-                og_list = ", ".join(f"{r.get('description', k)} ({k[3:].upper()})" for k, r in sorted(catalog.items())
-                                    if k != "og-core")
-                clews_list = ", ".join(country_names(ai_dir, [f"clews-{p.stem.lower()}"]) + f" ({p.stem})"
-                                       for p in sorted(clews_dir.glob("*.json")))
-                die(f"'{iso}' is not a country these models cover yet. "
-                    f"Economy models (OG): {og_list or 'none'}. Energy models (CLEWs): {clews_list or 'none'}.")
+                die(f"'{iso}' is not a country these models cover yet. These are:\n\n"
+                    + "\n".join(country_table(ai_dir)))
             name = country_names(ai_dir, [og_key if has_og else f"clews-{iso.lower()}"])
             if has_og:
                 og_keys.append(og_key)
@@ -901,6 +938,8 @@ def parse(argv):
     ap.add_argument("--dest", help="where the installation lives (asked if not given; default ~/muiogoai)")
     ap.add_argument("--country", help="countries to set up, comma-separated (e.g. PHL,ETH): each one's OG economy model "
                                       "and CLEWs energy model, whichever exist")
+    ap.add_argument("--list", action="store_true",
+                    help="show the countries these models cover, and which can be coupled; install nothing")
     ap.add_argument("--og", help="OG models only (og-phl,og-eth,...); 'none' for none")
     ap.add_argument("--clews", help="CLEWs countries only (clews-phl,...)")
     ap.add_argument("--case", help="a specific CLEWs case instead of the recommended one")
@@ -932,6 +971,15 @@ def _uninstall_hint(dest, ai_dir):
 def main(argv=None):
     args = parse(argv if argv is not None else sys.argv[1:])
     c.VERBOSE = args.verbose
+    if args.list:
+        try:
+            print()
+            print("\n".join(country_table(THIS_REPO)))
+            print()
+            return 0
+        except Stop as e:
+            print(f"  {c.RED}Could not list the countries:{c.RESET} {e}")
+            return 1
     started = time.time()
     dest = ai_dir = None
     try:
@@ -1009,7 +1057,7 @@ def main(argv=None):
         print()
         print(f"  {c.RED}What went wrong:{c.RESET} {message.splitlines()[0]}")
         for line in message.splitlines()[1:]:
-            print(f"  {line.strip()}")
+            print(line if line.startswith("  ") else f"  {line.strip()}")
         for n in notes:
             print(f"  {n.strip()}")
         if dest is not None and (dest / "install.log").is_file():
