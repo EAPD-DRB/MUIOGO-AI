@@ -702,6 +702,29 @@ def add_to_user_path_windows(directory):
         return False
 
 
+def add_to_shell_profile(directory):
+    """Put `directory` on PATH for new macOS/Linux terminals, as uv's own installer does: one
+    line in the startup file of the user's shell. The file it changed, or None."""
+    shell = Path(os.environ.get("SHELL", "")).name
+    home = Path.home()
+    if shell == "zsh":
+        profile = home / ".zshrc"
+    elif shell == "bash":
+        profile = home / (".bash_profile" if sys.platform == "darwin" else ".bashrc")
+    else:
+        return None
+    line = 'export PATH="$HOME/.local/bin:$PATH"  # added by the MUIOGO-AI installer'
+    try:
+        text = profile.read_text(encoding="utf-8") if profile.exists() else ""
+        if ".local/bin" in text:
+            return profile
+        with open(profile, "a", encoding="utf-8") as fh:
+            fh.write(("" if not text or text.endswith("\n") else "\n") + line + "\n")
+        return profile
+    except OSError:
+        return None
+
+
 def write_launcher(dest, og_home, runtime_muiogo, manifest, port):
     CURRENT[0] = "launcher"
     r = c.run([runtime_muiogo, "launcher", manifest, "--out", LAUNCHER, "--state-home", og_home],
@@ -714,8 +737,11 @@ def write_launcher(dest, og_home, runtime_muiogo, manifest, port):
         return
     c.ok(f"muiogo-ai command written ({LAUNCHER})")
     if not c.on_path(LAUNCHER.parent, os.environ.get("MUIOGO_AI_USER_PATH")):
+        profile = None if c.WINDOWS else add_to_shell_profile(LAUNCHER.parent)
         if c.WINDOWS and add_to_user_path_windows(LAUNCHER.parent):
             c.ok(f"added {LAUNCHER.parent} to your PATH", "open a new terminal for it to take effect")
+        elif profile:
+            c.ok(f"added {LAUNCHER.parent} to your PATH in {profile}", "open a new terminal for it to take effect")
         else:
             c.warn(f"{LAUNCHER.parent} is not on your PATH")
             if c.WINDOWS:
@@ -844,14 +870,21 @@ def main(argv=None):
         print("  Review the report above. Running the installer again is safe: finished steps are skipped.")
         print(f"  Workspace : {dest}")
         return 1
-    uninstall = r".\scripts\uninstall.ps1" if c.WINDOWS else "./scripts/uninstall.sh"
+    uninstall = (r"powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1" if c.WINDOWS
+                 else "./scripts/uninstall.sh")
+    home_dir = dest / "MUIOGO-AI"
     print(f"  {c.GREEN}{c.BOLD}MUIOGO-AI is installed and verified{c.RESET} ({minutes} min {seconds} s).")
-    print(f"  Workspace : {dest}")
-    print(f"  Check it  : muiogo-ai status")
-    print(f"  Start it  : muiogo-ai serve --detach")
-    print(f"  Use it    : open {ai_dir} in Claude Code or Codex and ask in plain language,")
-    print("              for example \"run the Philippines baseline\".")
-    print(f"  Remove it : {uninstall}  (moves everything aside; deletes nothing)")
+    print(f"  Everything lives in {dest}; you never need to type that path.")
+    print()
+    print("  To start working, open a NEW terminal and run:")
+    print()
+    print(f"      cd \"{home_dir}\"")
+    print("      claude          (or: codex)")
+    print()
+    print("  then ask in plain language, for example \"what can I do here?\" or")
+    print("  \"run the Philippines baseline\". The assistant finds everything itself.")
+    print()
+    print(f"  Remove it later : {uninstall}  (moves everything aside; deletes nothing)")
     return 0
 
 

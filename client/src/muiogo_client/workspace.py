@@ -434,8 +434,10 @@ def looks_like_og_model(path):
 
 
 def looks_like_link(path):
+    """An OG-CLEWS link checkout: its package (`oglink`, or `ogclews_link` before the rename)
+    and its own environment."""
     p = Path(path)
-    return (p / "ogclews_link").is_dir() and venv_python(p) is not None
+    return ((p / "oglink").is_dir() or (p / "ogclews_link").is_dir()) and venv_python(p) is not None
 
 
 def venv_python(path):

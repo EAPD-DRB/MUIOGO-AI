@@ -5,66 +5,75 @@ interface for CLEWs and OG-Core — without the GUI, driven by AI skills:
 install it, run scenarios, couple it with OG country models, and get
 analytical outputs on demand.
 
-Works on macOS and Linux. Windows is not supported yet.
-
-## Requirements
-
-Git. If you don't have it:
-
-macOS:
-
-```bash
-xcode-select --install
-```
-
-Linux (Debian/Ubuntu):
-
-```bash
-sudo apt install git
-```
+Works on macOS, Linux and Windows.
 
 ## Install (about 15 minutes)
 
-Open a terminal (macOS: press Cmd+Space, type `Terminal`, press Enter) and
-run:
+The same three steps on every computer. Each grey box is one command: copy it, paste it,
+press Enter.
+
+### 1. Open a terminal
+
+- **macOS:** press Cmd+Space, type `Terminal`, press Enter.
+- **Windows:** press the Windows key, type `PowerShell`, press Enter.
+- **Linux:** open your terminal application.
+
+### 2. Get git and MUIOGO-AI
+
+If you don't have git yet, install it first (once):
+
+| macOS | Windows | Linux (Debian/Ubuntu) |
+|---|---|---|
+| `xcode-select --install` | `winget install --id Git.Git -e`, then close PowerShell and open a new one | `sudo apt install git` |
+
+Then download MUIOGO-AI and go into it:
 
 ```bash
 git clone https://github.com/EAPD-DRB/MUIOGO-AI.git
 ```
 
-If that says **"destination path 'MUIOGO-AI' already exists"**, you already have
-a copy here — skip the clone and bring it up to date instead:
-
-```bash
-cd MUIOGO-AI && git pull
-```
-
-Otherwise:
-
 ```bash
 cd MUIOGO-AI
 ```
+
+If the first command says **"destination path 'MUIOGO-AI' already exists"**, you already
+have a copy: run `cd MUIOGO-AI` and then `git pull` to bring it up to date.
+
+### 3. Install
+
+macOS or Linux:
 
 ```bash
 ./scripts/install.sh --country PHL
 ```
 
-This installs MUIOGO, the Philippines example country, and the OG-CLEWS
-link, and checks that everything works before finishing.
+Windows:
 
-It first asks where everything should live — press Enter to accept the
-default (`~/muiogoai`) or type another folder. The location is permanent, so
-pick one outside any git checkout and with a few gigabytes to spare.
-(Scripted runs pass `--dest` instead.)
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --country PHL
+```
 
-There is one installation per machine. Running the installer again repairs
-or completes the existing one; to start over, run `scripts/uninstall.sh`
-first. The installation is fully self-contained — it never touches, and is
-never affected by, any MUIOGO or OG model checkouts you keep for your own
-work.
+This installs MUIOGO, the Philippines example country (its OG economy model and its CLEWs
+energy model) and the OG-CLEWS link, and checks that everything works before finishing. You
+don't need Python or anything else beforehand: if the computer has no Python, the installer
+gets one.
 
-At the end it offers to install the modelling skills for use outside this
-repository. You can say no and do it later — see below.
+It first asks where everything should live. Press Enter to accept the suggested folder
+(`muiogoai` in your home folder) or type another. The location is permanent, so pick one
+outside any git checkout and with a few gigabytes free. (Scripted runs pass `--dest`.) On
+Windows, MUIOGO's own installer may open a browser tab near the end; you can close it.
+
+It finishes with **"MUIOGO-AI is installed and verified"**. If a step fails, it says which
+and why; running the same command again is safe and picks up where it stopped.
+
+There is one installation per machine. Running the installer again repairs or completes it;
+to start over, run the uninstaller first (`./scripts/uninstall.sh`, or on Windows
+`powershell -ExecutionPolicy Bypass -File .\scripts\uninstall.ps1`). It moves everything
+aside and deletes nothing. The installation is self-contained: it never touches, and is never
+affected by, MUIOGO or OG model checkouts you keep for your own work.
+
+At the end it offers to install the modelling skills for use outside this repository. You can
+say no and do it later (see below).
 
 ## The AI skills
 
@@ -83,6 +92,8 @@ To use them in your own model repositories too:
 ```bash
 ./scripts/install-skills.sh
 ```
+
+(Windows: `powershell -ExecutionPolicy Bypass -File .\scripts\install-skills.ps1`.)
 
 It asks which assistant you use (Claude Code, Codex, both, or a folder you
 name) and copies the skills there; restart your assistant afterwards.
