@@ -53,8 +53,14 @@ Windows:
 powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --country PHL
 ```
 
-This installs MUIOGO, the Philippines example country (its OG economy model and its CLEWs
-energy model) and the OG-CLEWS link, and checks that everything works before finishing. You
+This installs MUIOGO, the Philippines (its OG economy model and its CLEWs energy model) and
+the OG-CLEWS link, and checks that everything works before finishing.
+
+`--country` takes one or more three-letter codes (`--country PHL,ETH`) and installs whatever
+exists for each: its OG economy model and its CLEWs energy model. Economy models exist for
+Brazil (BRA), Ethiopia (ETH), Indonesia (IDN), the Philippines (PHL) and South Africa (ZAF);
+an energy model is published for the Philippines. A country with only an economy model can run
+OG on its own; coupling the two needs both. To see every step in detail, add `--verbose`. You
 don't need Python or anything else beforehand: if the computer has no Python, the installer
 gets one.
 
