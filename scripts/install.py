@@ -218,6 +218,43 @@ def choose_dest(args):
 # ── steps ─────────────────────────────────────────────────────────────────────
 
 
+def ask_countries(args):
+    """A first install that names no countries asks which ones, showing what exists for each;
+    Enter (or a run nobody answers, or --yes) means the Philippines."""
+    if args.yes:
+        args.country = "PHL"
+        c.detail("  no countries given; --yes: the Philippines (PHL)")
+        return
+    print()
+    print("  >>> YOUR TURN <<<")
+    print("  Which countries should be set up? These are the ones covered so far:")
+    print()
+    for line in country_table(THIS_REPO):
+        if line.lstrip().startswith("Install with"):     # the table's own footer is for --list
+            break
+        print(line)
+    print("  Coupling needs both models. Codes can be typed in small or capital letters.")
+    print()
+    while True:
+        answer = c.ask("  Type their codes separated by commas (for example PHL,ETH), 'none' for MUIOGO only,\n"
+                       "  or press Enter for PHL: ")
+        if answer is None:              # no one at the keyboard
+            args.country = "PHL"
+            return
+        answer = answer.strip().upper().replace(" ", "") or "PHL"
+        if answer == "NONE":
+            args.og = "none"
+            return
+        args.country = answer
+        _COUNTRIES.clear()
+        try:
+            resolve_countries(args, THIS_REPO)
+            return
+        except BadInput:
+            print(f"  '{answer}' has a code that is not in the table above. Please try again.")
+            c.take_notes()
+
+
 def keep_what_is_installed(args, dest):
     """A re-run that names no models keeps checking the ones this installation already has."""
     try:
@@ -1098,8 +1135,11 @@ def main(argv=None):
             resolve_countries(args, THIS_REPO)
         dest, og_home = preflight(args)
         repairing = (dest / "manifest.json").is_file()
-        if repairing and not (args.country or args.og or args.clews):
-            keep_what_is_installed(args, dest)
+        if not (args.country or args.og or args.clews):
+            if repairing:
+                keep_what_is_installed(args, dest)
+            else:
+                ask_countries(args)
         c.log_to(dest / "install.log")
         if not c.VERBOSE:
             print()

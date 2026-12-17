@@ -10,9 +10,10 @@ Works on macOS, Linux and Windows.
 ## Install (about 15 minutes)
 
 Open a terminal, paste one line, press Enter. Nothing to set up first and no administrator
-rights: it gets git if the computer has none, downloads MUIOGO-AI into your home folder and
-installs everything (MUIOGO, the Philippines' economy and energy models, the OG-CLEWS link),
-then checks it all works.
+rights: it gets git if the computer has none, downloads MUIOGO-AI into your home folder,
+asks two questions (where to install: press Enter for your home folder; which countries: it
+shows a table of what exists for each, press Enter for the Philippines), installs MUIOGO, the
+countries' economy and energy models and the OG-CLEWS link, then checks it all works.
 
 **Open a terminal:**
 - **Windows:** press the Windows key, type `PowerShell`, press Enter.
@@ -85,7 +86,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --country PHL
 ```
 
 This installs MUIOGO, the Philippines (its OG economy model and its CLEWs energy model) and
-the OG-CLEWS link, and checks that everything works before finishing.
+the OG-CLEWS link, and checks that everything works before finishing. Without `--country` it
+shows the table of countries and asks (Enter means the Philippines).
 
 `--country` takes one or more three-letter codes (`--country PHL,ETH`) and installs whatever
 exists for each: its OG economy model, its CLEWs energy model, or both. A country with only an

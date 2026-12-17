@@ -4,8 +4,7 @@
 #
 # It makes sure git is there (if not, it downloads Git for Windows' official portable edition,
 # MinGit, into your own folder: no administrator rights, checksum-verified), puts MUIOGO-AI in
-# your home folder (or updates it), and runs the installer. With no options it sets up the
-# Philippines; to choose, run the installer itself afterwards (see --list).
+# your home folder (or updates it), and runs the installer, which asks which countries to set up.
 #
 # Everything is inside a function and ends with `return`, never `exit`: this text runs in your
 # own PowerShell window, and `exit` would close it.
@@ -148,9 +147,8 @@ function Get-MuiogoAI {
     }
 
     # -- 3. the installer ------------------------------------------------------------------
-    # With nothing given: a first install sets up the Philippines; a re-run checks what is there.
-    $installedAlready = Test-Path (Join-Path $HOME ".local\bin\muiogo-ai.cmd")
-    if ((-not $InstallerArgs -or $InstallerArgs.Count -eq 0) -and -not $installedAlready) { $InstallerArgs = @("--country", "PHL") }
+    # With nothing given, the installer asks which countries (first install) or re-checks what is there.
+    if (-not $InstallerArgs) { $InstallerArgs = @() }
     $env:MUIOGO_AI_GETTER = "1"          # the installer leaves the last words to this window
     try {
         & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Target "scripts\install.ps1") @InstallerArgs

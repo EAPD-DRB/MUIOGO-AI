@@ -5,7 +5,7 @@
 #
 # It makes sure git is there (on macOS it opens Apple's installer for the developer tools and
 # waits for you to click Install), puts MUIOGO-AI in your home folder (or updates it), and runs
-# the installer. With no options it sets up the Philippines; options go after `sh -s --`, e.g.
+# the installer, which asks which countries to set up. Options go after `sh -s --`, e.g.
 #   curl -fsSL .../get.sh | sh -s -- --country PHL,ETH
 set -u
 
@@ -142,8 +142,4 @@ fi
 # -- 3. the installer --------------------------------------------------------------------
 # Under `curl | sh` the terminal is not this script's input; the installer asks its
 # questions on the terminal itself.
-# With nothing given: a first install sets up the Philippines; a re-run checks what is there.
-if [ $# -eq 0 ] && [ ! -e "$HOME/.local/bin/muiogo-ai" ]; then
-    set -- --country PHL
-fi
 exec sh "$TARGET/scripts/install.sh" "$@"
