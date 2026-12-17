@@ -28,6 +28,10 @@ jobs:
       - name: Install (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          # an empty matplotlib folder, as on a new user's computer: the first import then prints
+          # "building the font cache", which OG-Core's Windows installer used to treat as fatal
+          MPLCONFIGDIR: ${{ runner.temp }}\mpl-fresh
         run: powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --country PHL --dest "$env:RUNNER_TEMP\muiogoai" --yes --no-skills
 
       - name: Running it again repairs, and changes nothing (macOS, Linux)
