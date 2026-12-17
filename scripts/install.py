@@ -43,6 +43,7 @@ MUIOGO_AI_REPO = "https://github.com/EAPD-DRB/MUIOGO-AI.git"
 LAUNCHER = c.user_bin_dir() / ("muiogo-ai.cmd" if c.WINDOWS else "muiogo-ai")
 THIS_REPO = Path(__file__).resolve().parent.parent
 NEEDED_MB, TIGHT_MB = 5000, 8000
+DEFAULT_PORT = 5102
 
 GIT_HINT = ("Windows: winget install --id Git.Git -e   (then open a new PowerShell window)"
             if c.WINDOWS else
@@ -102,7 +103,15 @@ def existing_install():
     if not LAUNCHER.exists():
         return None
     world = None
-    for line in LAUNCHER.read_text(encoding="utf-8", errors="replace").splitlines():
+    raw = LAUNCHER.read_bytes()
+    text = None
+    for enc in (("oem", "utf-8") if c.WINDOWS else ("utf-8",)):        # how the client writes it
+        try:
+            text = raw.decode(enc)
+            break
+        except (LookupError, UnicodeDecodeError):
+            continue
+    for line in (text or raw.decode("utf-8", errors="replace")).splitlines():
         line = line.strip()
         if line.lower().startswith('set "muiogo_world_file='):
             world = line.split("=", 1)[1].rstrip('"').strip("'")
@@ -159,10 +168,15 @@ def preflight(args):
     if any(k in os.environ for k in ("VIRTUAL_ENV", "CONDA_DEFAULT_ENV")):
         c.warn("an active venv or conda environment was found",
                "the component installers run without it")
-    if c.port_open(args.port):
-        die(f"port {args.port} is already in use. Stop whatever is using it, or choose another "
-            f"port with --port (for example --port {args.port + 10}).")
     dest = choose_dest(args)
+    if args.port is None:       # repairing keeps the installation's own port; a new one gets 5102
+        try:
+            args.port = int(json.loads((dest / "manifest.json").read_text(encoding="utf-8"))["muiogo"]["port"])
+        except (OSError, ValueError, KeyError, TypeError):
+            args.port = DEFAULT_PORT
+    if c.port_open(args.port):
+        die(f"port {args.port} is already in use. Stop whatever is using it (if it is this installation's "
+            f"own server: muiogo-ai stop), or choose another port with --port (for example --port {args.port + 10}).")
     if dest.is_dir() and any(dest.iterdir()) and not looks_installed(dest):
         c.warn(f"{dest} already exists and does not look like a MUIOGO-AI installation:")
         for entry in sorted(dest.iterdir())[:5]:
@@ -808,7 +822,8 @@ def parse(argv):
     ap.add_argument("--skills-tool", choices=["claude", "codex", "both"], help="assistant for the skills")
     ap.add_argument("-y", "--yes", action="store_true",
                     help="answer yes to every question except the install folder (give --dest for that)")
-    ap.add_argument("--port", type=int, default=5102, help="port for this installation (default 5102)")
+    ap.add_argument("--port", type=int, default=None,
+                    help=f"port for this installation (default {DEFAULT_PORT}; a repair keeps the one it has)")
     return ap.parse_args(argv)
 
 

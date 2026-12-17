@@ -270,8 +270,15 @@ def write_launcher(path, world_file, state_home, muiogo_exe=None):
         body = POSIX_LAUNCHER.format(world_file=_quote(world_file), state_home=_quote(state_home),
                                      muiogo=_quote(exe))
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body)
-    if os.name != "nt":
+    if os.name == "nt":
+        # cmd.exe reads a .cmd file in the console's (OEM) code page, not the ANSI one Python
+        # writes by default: a home folder with accented letters would otherwise break the paths.
+        try:
+            path.write_bytes(body.encode("oem"))
+        except (LookupError, UnicodeEncodeError):
+            path.write_text("@chcp 65001 >nul\n" + body, encoding="utf-8")
+    else:
+        path.write_text(body)
         path.chmod(0o755)
     return path
 
