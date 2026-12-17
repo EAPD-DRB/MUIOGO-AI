@@ -111,11 +111,22 @@ jobs:
         env:
           MPLCONFIGDIR: ${{ runner.temp }}\mpl-fresh
         run: |
+          # An older copy of MUIOGO-AI already in the home folder, from before the Windows installer
+          # existed (what someone who cloned the official repository earlier has)
+          git clone --quiet https://github.com/EAPD-DRB/MUIOGO-AI.git "$HOME\MUIOGO-AI"
+          git -C "$HOME\MUIOGO-AI" checkout --quiet 529a760
+          if (Test-Path "$HOME\MUIOGO-AI\scripts\install.ps1") { throw "the old copy should not have install.ps1" }
+          # ...and no git on this machine
           $env:Path = ($env:Path -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'git.exe')) }) -join ';'
           if (Get-Command git -ErrorAction SilentlyContinue) { throw "git is still visible; the test would not prove anything" }
+          Set-Location C:\Windows\System32      # where an administrator window starts
           & ([scriptblock]::Create((Invoke-RestMethod "$env:RAW/get.ps1"))) --country PHL --dest "$env:RUNNER_TEMP\muiogoai" --yes --no-skills
-          if ($LASTEXITCODE -ne 0) { exit 1 }
           if (-not (Test-Path "$env:LOCALAPPDATA\Programs\MinGit\cmd\git.exe")) { throw "git did not come from the getter" }
+          if (-not (Test-Path "$HOME\MUIOGO-AI\scripts\install.ps1")) { throw "the old copy was not updated" }
+          # the getter finishes in this window: moved to the working folder, muiogo-ai on PATH
+          if ((Get-Location).Path -notlike "*\muiogoai\MUIOGO-AI") { throw "the window is in $((Get-Location).Path)" }
+          muiogo-ai status
+          if ($LASTEXITCODE -ne 0) { throw "muiogo-ai does not run in this window" }
 
       - name: The muiogo-ai command finds the installation (macOS, Linux)
         if: runner.os != 'Windows'

@@ -79,11 +79,33 @@ function Get-MuiogoAI {
     Write-Host -NoNewline "  MUIOGO-AI ............................................ "
     if (Test-Path (Join-Path $Target ".git")) {
         git -C $Target pull --ff-only --quiet 2>$null | Out-Null
-        if ($LASTEXITCODE -ne 0) {
+        $pulled = ($LASTEXITCODE -eq 0)
+        if (-not (Test-Path (Join-Path $Target "scripts\install.ps1"))) {
+            # An older copy, from before MUIOGO-AI had a Windows installer. Bring it up to date
+            # if it has no changes of its own; never touch one that has.
+            $changes = git -C $Target status --porcelain --untracked-files=no 2>$null
+            if ($changes) {
+                Write-Host "FAILED" -ForegroundColor Red
+                Write-Host ""
+                Write-Host "  What went wrong: $Shown is an older copy with changes of its own, so it was not updated."
+                Write-Host "  Rename it (for example to MUIOGO-AI-old), then paste the same line again."
+                return
+            }
+            git -C $Target fetch --quiet $Repo $Branch 2>$null | Out-Null
+            if ($LASTEXITCODE -eq 0) { git -C $Target switch --quiet -C $Branch FETCH_HEAD 2>$null | Out-Null }
+            if (-not (Test-Path (Join-Path $Target "scripts\install.ps1"))) {
+                Write-Host "FAILED" -ForegroundColor Red
+                Write-Host ""
+                Write-Host "  What went wrong: could not update $Shown to the version with the Windows installer."
+                Write-Host "  Check the internet connection, then paste the same line again."
+                return
+            }
+            Write-Host "updated ($Shown)"
+        } elseif ($pulled) {
+            Write-Host "up to date ($Shown)"
+        } else {
             Write-Host "kept as it is" -ForegroundColor Yellow
             Write-Host "       note: $Shown has changes of its own, so it was not updated."
-        } else {
-            Write-Host "up to date ($Shown)"
         }
     } elseif (Test-Path $Target) {
         Write-Host "FAILED" -ForegroundColor Red
@@ -105,7 +127,31 @@ function Get-MuiogoAI {
 
     # -- 3. the installer ------------------------------------------------------------------
     if (-not $InstallerArgs -or $InstallerArgs.Count -eq 0) { $InstallerArgs = @("--country", "PHL") }
+    $env:MUIOGO_AI_GETTER = "1"          # the installer leaves the last words to this window
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Target "scripts\install.ps1") @InstallerArgs
+    $code = $LASTEXITCODE
+    Remove-Item Env:\MUIOGO_AI_GETTER -ErrorAction SilentlyContinue
+    if ($code -ne 0) { return }
+
+    # This text runs in your own window, so it can finish the job here: muiogo-ai works in this
+    # window now, and the window moves to where the assistant is opened.
+    $env:Path = "$HOME\.local\bin;$env:Path"
+    $work = $null
+    try {
+        $status = muiogo-ai status --json 2>$null | Out-String | ConvertFrom-Json
+        if ($status.workspace) { $work = Join-Path $status.workspace "MUIOGO-AI" }
+    } catch {}
+    if ($work -and (Test-Path $work)) { Set-Location $work }
+    Write-Host ""
+    Write-Host "  This window is ready: it is in the MUIOGO-AI folder, and the muiogo-ai command works here."
+    Write-Host "  Type:"
+    Write-Host ""
+    Write-Host "      claude"
+    Write-Host ""
+    Write-Host '  (or "codex"; either one must already be installed on this computer), then ask in plain'
+    Write-Host '  words, for example: "What can I do here?"'
+    Write-Host ""
+    Write-Host "  Later, in a new window:  cd $(if ($work) { $work.Replace($HOME, '~') } else { '~\muiogoai\MUIOGO-AI' })   then   claude"
 }
 
 Get-MuiogoAI -InstallerArgs $args
