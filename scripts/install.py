@@ -121,6 +121,10 @@ def die(message):
     raise Stop(message)
 
 
+class BadInput(Stop):
+    """Something typed on the command line that cannot work; nothing was started."""
+
+
 def step(number, title):
     c.detail()
     c.hr()
@@ -376,8 +380,8 @@ def resolve_countries(args, ai_dir):
             has_og = og_key in catalog
             has_clews = (clews_dir / f"{iso}.json").is_file()
             if not (has_og or has_clews):
-                die(f"'{iso}' is not a country these models cover yet. These are:\n\n"
-                    + "\n".join(country_table(ai_dir)))
+                raise BadInput(f"'{iso}' is not a country these models cover yet. These are:\n\n"
+                               + "\n".join(country_table(ai_dir)))
             name = country_names(ai_dir, [og_key if has_og else f"clews-{iso.lower()}"])
             if has_og:
                 og_keys.append(og_key)
@@ -983,6 +987,9 @@ def main(argv=None):
     started = time.time()
     dest = ai_dir = None
     try:
+        if args.country:                 # a typo in a country code stops here, before anything starts
+            resolve_countries(args, THIS_REPO)
+            c.take_notes()
         dest, og_home = preflight(args)
         repairing = (dest / "manifest.json").is_file()
         c.log_to(dest / "install.log")
@@ -1050,6 +1057,12 @@ def main(argv=None):
         if interrupted:
             print("\n  Stopped. Run the same command again to continue from where it stopped.")
             return 130
+        if isinstance(e, BadInput):
+            print()
+            for line in str(e).splitlines():
+                print(line if line.startswith("  ") else f"  {line}")
+            print()
+            return 2
         message = str(e) if isinstance(e, Stop) else f"an unexpected problem in step '{CURRENT[0]}': {e}"
         record(CURRENT[0], "FAIL", message.splitlines()[0])
         report()
