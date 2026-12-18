@@ -164,11 +164,13 @@ def ask(prompt):
         except EOFError:
             return None
     if not WINDOWS:
+        # Two handles: a terminal cannot be opened read-and-write ("r+") from Python, because
+        # that mode needs a seekable file; it fails with UnsupportedOperation (an OSError).
         try:
-            with open("/dev/tty", "r+") as tty:
-                tty.write(prompt)
-                tty.flush()
-                line = tty.readline()
+            with open("/dev/tty", "w") as out, open("/dev/tty") as inp:
+                out.write(prompt)
+                out.flush()
+                line = inp.readline()
                 return line.rstrip("\n") if line else None
         except OSError:
             return None

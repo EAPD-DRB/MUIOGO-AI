@@ -10,6 +10,20 @@ on:
       - "clews/**"
       - ".github/workflows/installer.yml"
 jobs:
+  questions:
+    # Under `curl ... | sh` the installer reads answers from the terminal, not its input. The
+    # install jobs answer everything with --yes, so this checks the questions themselves.
+    name: questions under curl | sh on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/check_questions.py
+
   install:
     name: install on ${{ matrix.os }}
     strategy:
