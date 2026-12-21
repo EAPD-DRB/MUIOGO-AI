@@ -8,7 +8,7 @@ It runs each component's own installer in turn, never reimplementing them:
     1. MUIOGO-AI    this repository: a runtime copy and its client environment
     2. MUIOGO       EAPD-DRB/MUIOGO scripts/install.sh or install.ps1 (app, solvers, demo data)
     3. OG model(s)  PSLmodels/OG-Core scripts/install.sh or install.ps1 (one environment per model)
-    4. the link     ogclews-link scripts/setup.py (its own environment; registers the models)
+    4. the link     MUIOGO's own linker (MUIOGO/oglink), run with MUIOGO's environment
     5. registration with MUIOGO, then a verification battery that must pass
 
 and writes <workspace>/manifest.json and the `muiogo-ai` command. Re-running is safe: every
@@ -38,7 +38,6 @@ MUIOGO_INSTALLER = "https://raw.githubusercontent.com/EAPD-DRB/MUIOGO/main/scrip
 OG_INSTALLER = "https://raw.githubusercontent.com/PSLmodels/OG-Core/master/scripts/install." + (
     "ps1" if c.WINDOWS else "sh")
 OG_CATALOG = "https://raw.githubusercontent.com/PSLmodels/OG-Core/master/scripts/repos.json"
-LINK_REPO = "https://github.com/marcelolafleur/ogclews-link.git"
 MUIOGO_AI_REPO = "https://github.com/EAPD-DRB/MUIOGO-AI.git"
 LAUNCHER = c.user_bin_dir() / ("muiogo-ai.cmd" if c.WINDOWS else "muiogo-ai")
 THIS_REPO = Path(__file__).resolve().parent.parent
@@ -747,40 +746,44 @@ def update_model(key, model_dir, dest):
         record(f"update-{key}", "FAIL", "uv sync")
 
 
-def step_link(args, dest, og_home, models):
-    CURRENT[0] = "ogclews-link"
+def link_release(link_dir):
+    """The ogclews-link commit MUIOGO's linker was released from (its SYNCED_FROM record), or None."""
+    try:
+        for line in (link_dir / "SYNCED_FROM").read_text(encoding="utf-8").splitlines():
+            if line.startswith("commit "):
+                return line.split()[1]
+    except OSError:
+        pass
+    return None
+
+
+def step_link(args, dest, muiogo_dir, models):
+    """The OG-CLEWS link is part of MUIOGO (its oglink/ folder) and runs with MUIOGO's own Python,
+    as MUIOGO's app runs it: one copy of the link for the app and the assistant. It reads the OG
+    models from MUIOGO's registry, which the final step fills."""
+    CURRENT[0] = "link"
     if args.no_link:
         step(4, "the OG-CLEWS link: skipped (--no-link)")
-        record("ogclews-link", "SKIP", "--no-link")
+        record("link", "SKIP", "--no-link")
         SUMMARY["link"] = "skipped (--no-link)"
         return None
-    step(4, "the OG-CLEWS link (its own setup)")
-    link_dir = dest / "ogclews-link"
-    if (link_dir / ".git").is_dir():
-        c.skip("clone")
-    else:
-        r = c.run(["git", "clone", "--quiet", LINK_REPO, link_dir], check=False, capture=True)
-        if r.returncode != 0:
-            die(f"could not download the OG-CLEWS link: {r.stderr.strip()}")
-    link_word = None
-    pin_file = THIS_REPO / "scripts" / "LINK_PIN"
-    if pin_file.is_file():
-        link_word = follow_pin("the link", link_dir, pin_file.read_text().strip(),
-                               fresh=not (link_dir / ".venv").is_dir())
-    log = dest / "link-setup.log"
-    setup = [sys.executable, link_dir / "scripts" / "setup.py"]
-    if c.run(setup, cwd=link_dir, env=c.clean_env(), log=log, check=False).returncode:
-        die(f"the link's setup failed; see {log}")
-    c.ok("link environment ready")
-    for m in models:
-        r = c.run(setup + ["--og-path", m["path"], "--key", m["key"]], cwd=link_dir, env=c.clean_env(),
-                  log=log, check=False)
-        if r.returncode:
-            die(f"registering {m['key']} with the link failed; see {log}")
-        c.ok(f"{m['key']} registered with the link")
-    record("ogclews-link", "OK", link_dir)
-    SUMMARY["link"] = (link_word or "ready") + (", connected to " + ", ".join(m["key"].upper() for m in models)
-                                                if models else "")
+    step(4, "the OG-CLEWS link (part of MUIOGO)")
+    link_dir = muiogo_dir / "oglink"
+    if not (link_dir / "oglink" / "__init__.py").is_file():
+        die(f"this MUIOGO has no OG-CLEWS link ({link_dir}); it is older than the tested version. "
+            "Run the installer again to bring MUIOGO up to date.")
+    py = c.venv_python(muiogo_dir)
+    r = c.run([py, "-c", "import numpy, pandas, scipy, openpyxl"], check=False, capture=True)
+    if r.returncode:
+        die(f"MUIOGO's environment lacks what the link needs:\n{(r.stderr or r.stdout).strip()[-600:]}")
+    release = link_release(link_dir)
+    c.ok(f"MUIOGO's link is there (released from ogclews-link {release[:8] if release else 'unknown'})")
+    old = dest / "ogclews-link"
+    if old.is_dir():
+        c.note(f"{c.short(old)} is a separate copy of the link from an older installer; it is no longer "
+               "used, and can be removed when convenient.")
+    record("link", "OK", link_dir)
+    SUMMARY["link"] = "ready" + (", connected to " + ", ".join(m["key"].upper() for m in models) if models else "")
     return link_dir
 
 
@@ -914,11 +917,16 @@ def verify(args, dest, og_home, muiogo_dir, link_dir, models):
     else:
         die("MUIOGO's demo case is missing")
     if link_dir:
-        r = c.run([sys.executable, link_dir / "scripts" / "setup.py", "--check"], cwd=link_dir,
-                  env=c.clean_env(), check=False, capture=True)
+        r = c.run([c.venv_python(muiogo_dir), "-m", "oglink", "models", "list"], cwd=link_dir,
+                  env=c.clean_env({"MUIOGO_OG_DATA_DIR": og_home / "og-state"}), check=False, capture=True)
+        listing = (r.stdout or "") + (r.stderr or "")
         if r.returncode:
-            die("the link's own check failed:\n" + (r.stdout + r.stderr).strip()[-800:])
-        c.ok("the link's own check passes")
+            die("the link does not run with MUIOGO's environment:\n" + listing.strip()[-800:])
+        missing = [m["key"] for m in models
+                   if not any(ln.strip().startswith("[x]") and f" {m['key']} " in f"{ln} " for ln in listing.splitlines())]
+        if missing:
+            die(f"the link does not see {', '.join(missing)} in this installation's registry:\n{listing.strip()[-800:]}")
+        c.ok("the link runs and sees " + (", ".join(m["key"] for m in models) if models else "no OG models yet"))
     env_text = (muiogo_dir / ".env").read_text(encoding="utf-8") if (muiogo_dir / ".env").is_file() else ""
     active = next((ln.split("=", 1)[1].strip() for ln in env_text.splitlines()
                    if ln.startswith("MUIOGO_OG_DATA_DIR=")), "")
@@ -965,8 +973,10 @@ def write_manifest(dest, og_home, muiogo_dir, runtime, link_dir, models, clews_c
                    "og_models_dir": str(og_home / "og-models"), "og_state_dir": str(og_home / "og-state")},
         "muiogo_ai": {"path": str(runtime), "ref": c.git_ref(runtime),
                       "client_python": str(c.venv_python_path(runtime / "client"))},
-        "ogclews_link": {"path": str(link_dir) if link_dir else None, "ref": c.git_ref(link_dir),
-                         "python": str(c.venv_python_path(link_dir)) if link_dir else None},
+        "ogclews_link": {"path": str(link_dir) if link_dir else None,
+                         "ref": link_release(link_dir) if link_dir else None,
+                         "python": str(c.venv_python_path(muiogo_dir)) if link_dir else None,
+                         "source": "MUIOGO" if link_dir else None},
         "og_models": og,
         "clews_cases": cases,
         "solvers": {"glpsol": ver("glpsol", "--version"), "cbc": shutil.which("cbc")},
@@ -1189,7 +1199,7 @@ def main(argv=None):
         models = step_og(args, dest, og_home, og_keys)
         end(SUMMARY.get("og", "ready"))
         begin("4/5  Link between the energy and economy models")
-        link_dir = step_link(args, dest, og_home, models)
+        link_dir = step_link(args, dest, muiogo_dir, models)
         end(SUMMARY.get("link", "ready"))
         clews_names = country_names(ai_dir, clews_keys)
         begin(f"5/5  Energy model: {clews_names} (CLEWs)" if clews_keys else "5/5  Energy models (CLEWs)")

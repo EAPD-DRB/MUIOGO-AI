@@ -5,16 +5,12 @@ description: "Runs coupled OG-CLEWS analyses through the OG-CLEWS link (oglink),
 
 # Run coupled OG-CLEWS analyses
 
-The link (`oglink`, installed at `<workspace>/ogclews-link`) is a separate tool with its own
-environment. It is deliberately
-ogcore-free: it never imports the macro model, it **subprocesses the OG model's
-own interpreter**. So three environments are in play and must stay separate —
-MUIOGO's, each OG country model's, and the link's.
-
-For now this is the link MUIOGO-AI installs from ogclews-link, where the link is still being
-developed (its version is pinned in `scripts/LINK_PIN`). MUIOGO also ships an older copy of the
-link in `MUIOGO/oglink`, used by its own app; it will become the one copy once the link reaches a
-release. Until then the two can give different results: say which one a result came from.
+The link (`oglink`) is part of MUIOGO: it lives in `<workspace>/MUIOGO/oglink` and runs with
+MUIOGO's own Python, exactly as MUIOGO's app runs it, so the app and the assistant use one copy.
+It is deliberately ogcore-free: it never imports the macro model, it **subprocesses the OG
+model's own interpreter**. So two environments are in play and must stay separate: MUIOGO's
+(which runs the link) and each OG country model's. The link is developed in ogclews-link and
+released into MUIOGO; `MUIOGO/oglink/SYNCED_FROM` names the release.
 
 ## Which world
 

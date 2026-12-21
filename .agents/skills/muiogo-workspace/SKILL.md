@@ -39,7 +39,7 @@ server        not running   (start it: muiogo-ai serve)
   case        CLEWs Demo
   case        Philippines_v12_ENV_LAND_WATER_DIAGNOSTIC
   OG model    og-phl  <workspace>/og-models/OG-PHL
-  link        <workspace>/ogclews-link
+  link        <workspace>/MUIOGO/oglink
   solvers     glpk=True cbc=True
 ```
 
