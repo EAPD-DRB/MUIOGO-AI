@@ -64,7 +64,16 @@ round of the supply chain buys.
   (history: ZAF, MSL).
 - The proportional assumption gives every user of a commodity the same import share. In most
   developing-country tables the domestic/import split is itself modelled, so it is the weakest
-  link in the trace; say which rung you used.
+  link in the trace; say which rung you used. It reaches exports too: services sold abroad
+  (business process outsourcing, tourism) are made at home, so give them no direct import content
+  and move those imports to domestic users. Where the table is rebalanced to a later year, check
+  the largest import items against the balance of payments: one rebalance grew business-services
+  imports 38% against 14% for all imports [PHL] (history: PHL).
+- **Imports of consumption goods in the model.** Read how your build treats them: if it applies
+  one import share to every good while the table's shares differ widely by good, industry sizes
+  come out wrong however `io_matrix` is built; on one model that explained most of the industry
+  gaps. Use import shares by good where your build takes them, and report the gap where it does
+  not [PHL] (history: PHL).
 - A good bought mostly abroad (fuels in many low-income countries) keeps only its domestic content
   in `io_matrix`: trade and transport margins, some processing. OG-Core then produces all of it at
   home. Say so when that good matters to the question.
@@ -152,13 +161,17 @@ at a time before choosing a method.
    economy). Needs a mixed-income row (some supply-use tables have
    one; IFPRI and UNU-WIDER SAMs do not). Weakness: one `phi` for every industry (history: BRA).
 2. **A table plus employment by status and industry: build each activity's shares** (built for
-   one single-industry model; that country's multi-industry build kept rung 4) (history: PHL). Labour
+   one single-industry model, then used in its multi-industry build) (history: PHL). Labour
    is employee pay scaled up for the self-employed, `L_a · (1 + rho · m_a)`, where `m_a` is
    self-employed per employee in the activity's industry (employment by status and ISIC section,
    e.g. ILOSTAT from the labour force survey) and `rho` is solved so the economy's labour share
    equals the target (the economy-wide share from the country calibration, or the single model's
-   when the work agrees with one); the addition is capped (at half the activity's capital income on
-   one table); activities where the table already imputes family labour (crops) are left alone.
+   when the work agrees with one); the addition is capped at the activity's capital income, so capital income stays
+   non-negative. An activity where the table already imputes family labour is left alone, but
+   check that it does: labour's share of the activity's value added against its mix of employees
+   and family workers. One country's older SAM put crop labour at 49% of value added; its newer one
+   at 35%, hired labour only, which needed family labour added from farm surveys [PHL]
+   (history: PHL).
    Where the table's share is far above the target, a low cap cannot reach it, and a high one can
    push industries below `gamma_g` (one table, 0.58 against 0.26, needed a cap of 0.9 and two
    industries then went negative) (history: PHL, ETH).
@@ -377,9 +390,9 @@ over GDP equals its.
   [BRA]. Where taxes are booked on a commodity's total supply, apply each commodity's rate to
   household purchases; home consumption carries none. On BRA energy goods come out high and
   services low (history: BRA).
-- **`cit_rate` by industry** = corporate tax collected by industry (a few years' mean; BRA used
-  IRPJ plus CSLL by CNAE section) / the industry's operating surplus, mapped with its own
-  concordance [BRA].
+- **`cit_rate` by industry** = corporate tax collected by industry (a few years' mean, every
+  corporate income tax included) / the industry's operating surplus, mapped with its own
+  concordance [BRA] (history: BRA).
 - No sector data: the single model's scalars.
 
 **Warnings.**

@@ -24,12 +24,14 @@ sibling or today's outturn.
 ```
 pb* = (r_gov − g)·debt_ratio_ss,        g = e^{g_y}(1 + g_n_ss) − 1
 
-G/Y = (revenue + aid + net FDC payments)/Y − (TR + I_g + pensions + UBI)/Y − pb*
+G/Y = (revenue + aid + net funded-pension flows)/Y − (TR + I_g + pensions + UBI)/Y − pb*
 ```
 
-Revenue is total tax revenue; aid is `alpha_FA`; net FDC payments (funded defined-contribution fund
-to the government, possibly negative) are zero unless that pension system is on. Starting `alpha_G`
-from the data, solving once, then setting it from the identity has worked.
+Revenue is total tax revenue; aid is `alpha_FA`. The terms are those of your build's budget
+constraint: read how its steady state sets `G` (in `SS.py`) and include every term it has, since
+terms arrive with new options (the funded pension pillar adds fund flows and a payroll transfer
+once it is on). Starting `alpha_G` from the data, solving once, then setting it from the identity
+has worked.
 
 **Warnings.** The steady-state closure sets `G` to whatever balances the budget, so a wrong input
 does not stop the steady state from solving. An identity that omits public investment or pensions
@@ -41,9 +43,10 @@ pensions) and keep the model general-government, so grants between levels of gov
 on one model `alpha_T` fell from 4.5% to 1.6% of GDP [PHL] (history: PHL).
 
 **Check.**
-- After every steady-state solve, rebuild `G/Y` from the saved output (`total_tax_revenue`,
-  `foreign_aid`, `fdc_fund_revenue`, `fdc_fund_transfer`, `TR`, `I_g`, `agg_pension_outlays`, `UBI`,
-  `D`, `r_gov`, `Y`) to four decimals; solved `G` is positive.
+- After every steady-state solve, rebuild `G/Y` from the saved output to four decimals, with every
+  term your build's budget constraint uses (for example `total_tax_revenue`, `foreign_aid`, the
+  funded-pension flows, `TR`, `I_g`, `agg_pension_outlays`, `UBI`, `D`, `r_gov`, `Y`); solved `G` is
+  positive. A gap that matches one term points to a term left out.
 - Solved `G/Y` against the steady-state `alpha_G` entered: a gap no adopted plan explains is a
   fiscal error the transition will carry.
 - The gap between solved `G/Y` and observed government consumption is about the country's primary
@@ -140,9 +143,9 @@ run, sources in the caption.
   path. [THA]
 
 **Check.**
-- Primary balance from `TPI_vars.pkl` on the data's concept (usually including grants):
-  (`total_tax_revenue` + `foreign_aid` + `fdc_fund_revenue` − `fdc_fund_transfer` −
-  `total_primary_government_outlays`)/Y.
+- Primary balance from `TPI_vars.pkl` on the data's concept (usually including grants): revenue
+  plus aid plus the net funded-pension flows, less `total_primary_government_outlays`, over Y, with
+  the terms your build's budget constraint uses.
 - Revenue against the plan's revenue line, with one stated concept bridge (general government
   accrual against central government cash) held constant.
 - Axis limits show the whole model path; each path's minimum and maximum reported with their years.

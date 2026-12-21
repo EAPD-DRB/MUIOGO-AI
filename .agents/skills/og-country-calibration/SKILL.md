@@ -17,13 +17,14 @@ This skill helps with whatever calibration task the user sets: a new country, an
 data, a review, one block (taxes, demographics, the capital stock), or research on a calibration
 choice. It gives what has been learned across the OG-Core country models: how OG-Core uses each
 input, the data and methods that have worked, the traps, and checks that tell a good answer from a
-bad one. The user sets the task and decides the targets, the sources and when to stop. Read the
+bad one. The user sets the task. Read the
 country's data, its repo and the installed ogcore first, then the history: the history's numbers
 come from other countries and can anchor a judgment before the data are seen. Read the country's
 own record too (its open pull requests, review notes, decision logs and earlier sessions' notes):
 what looks new has often been found before, with a decision attached [ETH]. Say what was decided
-and where the work stands, then decide, and bring the user each real choice with a
-recommendation and its evidence.
+and where the work stands, then decide from the evidence and say why. Bring the user a new method,
+a choice of target or source that changes the results materially, a run beyond what was agreed,
+and anything that leaves the machine, each with a recommendation and its evidence.
 
 Everything here comes from explorations (OG-PHL, ZAF, IDN, BRA, ETH, JPN, KOR, THA and others). None
 is a reference implementation. Each lesson in the references gives the principle, when it applies,
@@ -31,16 +32,21 @@ the methods that have worked (examples, best first), the traps seen (warnings) a
 answer passes (check). A tag such as `[PHL]` records where a lesson was learned, not where it
 applies; `(history: PHL)` points to the case, with its numbers and evidence, in
 `references/lessons/PHL.md` (start from [lessons/INDEX.md](references/lessons/INDEX.md); source in
-Model-tools [`docs/og-lessons/`](https://github.com/EAPD-DRB/Model-tools/tree/main/docs/og-
-lessons)). A tag on the country you are working on is a claim to verify on its material, not a
-finding. Parameters appear, get renamed or change shape between ogcore releases: check each name,
-default and valid range in your ogcore's `default_parameters.json`.
+Model-tools
+[`docs/og-lessons/`](https://github.com/EAPD-DRB/Model-tools/tree/main/docs/og-lessons)). A tag on
+the country you are working on is a claim to verify on its material, not a finding. Parameters
+appear, get renamed or change shape between ogcore releases: check each name, default and valid
+range in your ogcore's `default_parameters.json`. The same holds wherever a lesson names a function
+or what the code does: your build is the authority, so read it there.
 
 ## Running the model
 
 These steps are fragile: a slip makes a result impossible to reproduce or compare, or spends hours
 of compute. Follow them exactly.
 
+- Read before you run or claim: OG-Core is deterministic given the same inputs and build, so when a
+  number surprises you, read the code that produced it before running or guessing; before saying a
+  run, file or result exists or not, search the install and run folders and the earlier record.
 - Install each model with OG-Core's installer, one copy per commit, and run the repo's example
   script unchanged from that copy's environment; tuning uses the repo's own tuning script, and tests
   run in such a copy. A run outside this path does not count as evidence; to investigate, read its
@@ -135,7 +141,9 @@ What a new country usually covers, and where each lives:
 Fragile, because it leaves the machine or changes what others build on: calibrate, edit and
 commit locally freely; pushes and PRs wait for the user's go, asked separately; never merge. Keep
 `uv.lock` and `.python-version` out of a calibration diff unless the change is the point. The
-single-industry default keeps working; a multi-industry overlay ships as its own file.
+single-industry default keeps working; a multi-industry overlay ships as its own file. Where main
+pins an unreleased ogcore, publish packages only on release tags, after a pip install check
+(calibration-pr.md).
 
 ## Reporting
 

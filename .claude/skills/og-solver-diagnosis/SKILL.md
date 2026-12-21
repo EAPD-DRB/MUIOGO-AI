@@ -1,6 +1,6 @@
 ---
 name: og-solver-diagnosis
-description: "Diagnoses OG-Core solver trouble by finding the root cause before any fix: a steady-state or transition-path solve that does not converge, diverges, oscillates, crashes, runs away, warns about NaN or negative values, runs far longer than expected, or lands on a suspicious answer; also result drift between runs and failing expected-output tests. Use before changing any solver setting (nu, maxiter, Anderson) or proposing a fix."
+description: "Diagnoses OG-Core solver trouble by finding the root cause before any fix: a steady-state or transition-path solve that does not converge, diverges, oscillates, crashes, runs away, warns about NaN or negative values, runs far longer than expected, or lands on a suspicious answer; also result drift between runs and failing expected-output tests. Use when a log shows 'equilibrium not found', a large Euler error, 'TPI stalled' or 'K_d has negative elements', and before changing any solver setting (nu, maxiter, Anderson) or proposing a fix."
 ---
 
 # OG solver diagnosis
@@ -32,14 +32,17 @@ packages import from, the environment). Continue only once the environment is cl
 Read the actual solve log before forming any theory. Extract, with grep:
 
 ```bash
-grep -n "Iteration\|Distance" <log> | tail -20     # convergence trajectory
-grep -n "K_d has negative\|Traceback\|RuntimeError\|Key lost\|Falling back" <log>   # known signatures
-grep -n "Time path iteration complete" <log>   # did the transition path finish?
+grep -n "initial guess factors" <log>              # each steady-state start or restart
+grep -n "Iteration\|Distance" <log> | tail -20     # transition-path trajectory
+grep -n "K_d has negative\|Traceback\|RuntimeError\|not found\|stalled\|alive at t=0\|Key lost\|Falling back" <log>   # known signatures
+grep -n "Time path iteration complete" <log>       # did the transition path finish?
 tail -30 <log>
 ```
 
-The steady state has no single completion line: its `Iteration: … Distance: …` lines stop once
-it converges, and the transition path then starts its own `Iteration:` / `Distance:` pairs.
+These are the strings current ogcore prints; check that your build prints them (grep its source)
+before reading an absence as a result. The steady state is a root solve: its progress is the
+`GE loop errors = [...]` lines, and each start or restart from a new seed logs `SS using initial
+guess factors …`. The transition path then logs its own `Iteration:` / `Distance:` pairs.
 
 Beware the benign-label trap: a naive `grep -i "error"` drowns in `GE loop errors = [...]` and
 `Max Euler error` lines, which are per-iteration diagnostics, not failures (verified on the PHL
@@ -51,7 +54,9 @@ Characterize which of these you have — they have different causes:
 - **Diverging**: Distance grows monotonically. Think fiscal runaway or a broken calibration, not
   damping.
 - **Oscillating / stalling**: Distance bounces or plateaus above `mindist`. Damping/acceleration
-  territory — but only after Phase 2.
+  territory — but only after Phase 2. Under Anderson the distance can rise for 10–20 iterations
+  and then fall again: judge it over 20 or more iterations, against an earlier run of the same
+  model, before calling a stall [PHL] (history: PHL).
 - **Crash / NaN**: read the full traceback; find the first NaN, not the last.
 - **Converged but wrong / drifted**: two runs both satisfy the FOCs with different answers —
   see basin flips in the taxonomy.
@@ -97,7 +102,7 @@ it. In increasing depth:
   configuration's changes one at a time (or in halves) through the repo's tuning script and an
   overrides file, until the failure appears. The first change that breaks it is the suspect.
 - **Compare functions without solving.** In the installed environment, call each aggregator
-  (`get_L`, `get_K`, `get_B`, `get_BQ`, `get_C`, `get_I`) with identical fixed inputs (e.g.
+  in `ogcore.aggregates` (list them in your build) with identical fixed inputs (e.g.
   `n=0.4, b=1.0`) under the good and bad configurations and compare the outputs. This finds the
   function that differs without a solve.
 - **Control and treatment.** Install the two sides as separate copies (the difference is a branch

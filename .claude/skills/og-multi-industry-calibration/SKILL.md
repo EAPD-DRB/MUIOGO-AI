@@ -6,7 +6,9 @@ description: >-
   alpha_c, io_matrix, capital shares by industry, productivity by industry, taxes by good or
   industry, or electricity inputs; when choosing industries and goods; when solving or validating a
   multi-industry model; when relating it to a single-industry model; or when preparing it for
-  coupling with CLEWs through MUIOGO.
+  coupling with CLEWs through MUIOGO. The single-industry base and the calibration PR are
+  og-country-calibration; running is og-run; a failing solve is og-solver-diagnosis; coupled runs
+  are og-clews-linked-run.
 ---
 
 # Multi-industry work in OG-Core
@@ -29,6 +31,15 @@ Codes that are not countries: `MSL` the mini-SAM library, `OGC` OG-Core issues a
 `GBR` OG-UK. A tag on the country you are working on is a claim to verify on its material, not a
 finding.
 
+## Running the model
+
+Fragile, so exact: install with OG-Core's installer, one copy per commit, and run the repo's own
+script unchanged from that copy's environment; Anderson with `nu` 0.2 or lower in the packaged
+parameters; one model job at a time; state the effect you expect before a rerun. Read before you
+run or claim: when a number surprises you, read the code that produced it in your build; before
+saying a run or result exists or not, search the install and run folders. Detail:
+[og-run-rules.md](references/og-run-rules.md).
+
 ## What a good multi-industry calibration is
 
 Unless the user sets another task, the aim is a model whose base year looks like the country's
@@ -50,7 +61,8 @@ single-industry model is a reference; agreeing with one is a context with its ow
 Check these against the ogcore you run.
 
 - `M` industries produce with capital, labour and public capital; `I` consumption goods are
-  fixed-coefficient bundles of industry output (`io_matrix`, I × M, rows sum to 1); households buy
+  fixed-coefficient bundles of industry output (`io_matrix`, I × M, rows summing to 1 unless goods
+  are measured in other units, alignment.md); households buy
   goods with budget shares `alpha_c` above a subsistence quantity of each good `c_min` (a linear
   expenditure system).
 - By default the last industry is the numeraire. Unless your ogcore can split them across
@@ -60,6 +72,9 @@ Check these against the ogcore you run.
   industries make capital goods, the capital bundle is the numeraire instead; with trade by
   industry, exports have a demand by industry. Check which your ogcore has.
 - One wage and one depreciation rate for the economy; households do not choose an industry.
+- Capital demand at the world rate uses a wage computed for the open economy: read which
+  industry's parameters it uses and whether public capital enters (structure.md, "Which industry
+  goes last").
 - Public capital is non-rival: every industry uses the whole stock, so each industry's total
   capital share must be at least its `gamma_g` (inputs.md, "Capital shares").
 - The composite consumption price is not normalised: with several goods it carries a units

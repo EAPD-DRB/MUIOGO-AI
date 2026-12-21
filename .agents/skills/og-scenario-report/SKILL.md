@@ -30,7 +30,8 @@ If the environment you work in has its own instructions on where runs and models
   accepts numpy objects only.)
 - Honesty rules travel with the numbers, stated where the number appears: model levels are not
   currency (`factor` converts; ratios and % changes are quotable); multi-industry consumption is
-  `p_tilde·C`, not raw `C`; nominal sector shares are distorted by the numeraire; net exports is a
+  spending at goods prices, `Σ p_i·C_i` (`p_tilde·C` when there is no subsistence floor), not raw
+  `C`; nominal sector shares are distorted by the numeraire; net exports is a
   residual.
 - With a subsistence floor (`c_min > 0`), `C` is consumption above the floor and `C_i` total
   spending on goods; a percent change in `C` overstates the change in total consumption. Quote
@@ -49,7 +50,9 @@ Translate a policy question into a runnable reform spec before anyone runs anyth
 - **Representability first.** OG-Core has one economy-wide wage and no household sector choice;
   formal/informal wage gaps, sector switching and trade policy are not representable without
   extending the model. Say so up front rather than bending a parameter to fake it. Industry-varying
-  `cit_rate`/`tau_c` need a multi-industry model; by-income-group tax parameters do not exist.
+  `cit_rate`/`tau_c` need a multi-industry model. Which tax and pension parameters can differ by
+  income group or birth cohort depends on your ogcore: read its `default_parameters.json` before
+  saying a reform cannot be represented.
 - **Damage to infrastructure** (war, disaster) is representable where your ogcore takes
   `delta_g_annual` as a path (OG-Core PR #1317; a single value still loads): for example
   `[0.02, 0.02, 0.32, 0.02]` destroys an extra 30% of public capital during the third year, and a
@@ -73,7 +76,8 @@ Translate a policy question into a runnable reform spec before anyone runs anyth
 Every scenario run ends in the same deliverable; produce it once, completely. Reference:
 `OG-PHL/examples/OG-PHL-Example/`.
 
-1. `<Country>_example_output.csv`: `ogcore.output_tables.macro_table(..., var_list=["Y","C","K",
+1. The example's macro table CSV (`OG-PHL_example_output.csv` in OG-PHL):
+   `ogcore.output_tables.macro_table(..., var_list=["Y","C","K",
    "L","r","w"], output_type="pct_diff", num_years=10)`.
 2. `<name>_plots/`: `ogcore.output_plots.plot_all(base_dir, reform_dir, save_path)`, about 30 PNGs
    (macro and fiscal % changes, r and w, spending, debt and revenue to GDP, by-ability-group bars,
@@ -83,13 +87,15 @@ Every scenario run ends in the same deliverable; produce it once, completely. Re
 3. `report.md`, from the bundled script (needs only numpy):
 
    ```bash
-   <repo>/.venv/bin/python scripts/scenario_report.py \
+   <repo>/.venv/bin/python <this skill's folder>/scripts/scenario_report.py \
      --base <...>/OUTPUT_BASELINE --reform <...>/OUTPUT_REFORM \
      --out report.md [--start-year 2025] [--num-years 10]
    ```
 
    It writes the macro and fiscal % change tables, steady-state revenue by instrument as % of GDP,
    `D/Y`, and narrative sentences with the numbers filled in and TODO slots for interpretation.
+   Where the run saves consumption by good (`C_i`, `p_i`), its consumption row is spending at goods
+   prices, `Σ p_i·C_i`, as the honesty rules above require.
 4. A filled `README.md` in the scenario folder: what the reform is (the exact changed parameters and
    their policy meaning), how to re-run, where the deliverables are. Write it while the run context
    is fresh; the fleet's scenario folders are full of unfilled stubs.

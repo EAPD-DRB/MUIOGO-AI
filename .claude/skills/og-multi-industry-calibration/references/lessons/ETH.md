@@ -27,6 +27,7 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - og-run/SKILL.md
 - og-scenario-report/SKILL.md
 - shared/og-run-rules.md
+- The December 2026 skills review
 
 ## og-country-calibration/SKILL.md
 
@@ -1215,3 +1216,19 @@ noted, Dask/distributed 2026.8.0, 7 workers.
   1 skipped); run ~/Projects/og-runs/eth-war/v1; script ~/Projects/og-analysis/eth-war-scenario/
   (run_war.py, figure.py) with outputs in out/.
 - **When:** 2026-12-09.
+
+## The December 2026 skills review
+
+### The poorest group's bequest weight: a workaround, not a calibration
+
+- **Lesson:** a preference changed to get one household solve through is a workaround; first check
+  for a household solve stuck at a point that is not a root. Skill: og-country-calibration
+  `references/households-demographics.md` (Preferences) and og-solver-diagnosis
+  `references/failure-taxonomy.md`, class M.
+- **What happened:** the entry "The poorest group's bequest weight broke a reform" records a
+  `chi_b` of its own for the poorest group (8.73 in that entry; OG-ETH's main now has 0.43) that
+  let a reform solve. The ETH
+  session's review in December 2026 judged it a numerical workaround that an ogcore retrying stuck
+  households from a fresh start (OG-Core #1318) replaces; revisit once the ETH pin includes it.
+- **Evidence:** OG-Core #1318; session record 2026-12-16.
+- **When:** 2026-12-16.

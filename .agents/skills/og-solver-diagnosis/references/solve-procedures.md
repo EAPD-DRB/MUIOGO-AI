@@ -1,8 +1,8 @@
 # Steady-state and transition procedures
 
 The detailed procedures behind taxonomy classes H (cold-start seed), I (resource-constraint error
-by timing) and C (stalls), plus the pattern for testing against an unreleased ogcore, which the
-"Validating an OG-Core change" section of SKILL.md relies on.
+by timing) and C (stalls), plus the pattern for testing against an unreleased ogcore, which og-run's "Testing a code
+change" relies on.
 
 Contents
 - Warm-starting the steady state
@@ -14,10 +14,10 @@ Contents
 ## Warm-starting the steady state
 
 **If a country's steady state will not converge, suspect the cold start before the calibration.**
-OG-Core seeds the household problem from constants (savings 0.07 for every age and group, labour
-0.35), with the bequest guesses derived from them. Older ogcore hard-coded them; newer versions expose
-them as parameters (`initial_guess_b_SS` and relatives). Each is still one scalar across all ages and
-types, so the problem below remains, though the scalar can be raised. For a wealthy, ageing, high-saving
+OG-Core seeds the household problem from constants, with the bequest guesses derived from them.
+Older ogcore hard-coded them; newer versions expose them as parameters (the `initial_guess_*`
+entries; read which one your build uses, as more than one can apply). Each is one scalar across all
+ages and types, so the problem below remains, though the scalar can be raised. For a wealthy, ageing, high-saving
 population a uniform seed is far off, not just imprecise:
 
 - the bequest seed lands two orders of magnitude low (JPN: 134× in aggregate, 349× for the top income
@@ -29,10 +29,10 @@ population a uniform seed is far off, not just imprecise:
   more (on JPN about 14 times the cap, more on IDN), so the right seed cannot be entered as a
   parameter.
 
-**The failure disguises itself.** `run_SS` does not report failure. It silently restarts down a
-ladder of rescaled seeds (`ogcore.constants.DEV_FACTOR_LIST`), making a separate `opt.root`
-call per rung. What looks like "hundreds of slow iterations" is several failed solves end to end.
-Count restarts, not iterations: a jump of 50× or more in the residual between consecutive evaluations
+**The failure disguises itself.** `run_SS` does not stop on a failed solve. It restarts down a
+ladder of rescaled seeds (read the ladder in your build), a separate root solve per rung, and each
+start logs `SS using initial guess factors …`. What looks like "hundreds of slow iterations" is
+several failed solves end to end. Count those lines, not iterations: a jump of 50× or more in the residual between consecutive evaluations
 is a new rung starting, not progress.
 
 **The fix.** Seed from a state that has already solved: the household matrices `b` and `n` and every
@@ -68,9 +68,10 @@ proper fix is upstream: seeds derived from parameters ogcore already has (`b ≈
 [PHL] Guesses retuned to the exact solved values (factor to 5 digits) sent the solver through a
 `K_d < 0` region and failed the steady state, while older, farther guesses converged cleanly. Choose
 packaged guesses by solve-path robustness; keep the set that works rather than the closest one.
-Transient "K_d has negative elements" warnings during iteration are benign only if the identities hold in the
-saved pickle (`K = K_d + K_f`, `K_d = B − D_d`). Check the pickle, not the console: `get_K_splits`
-floors a negative `K_d` at `0.05·B`, and a floored value in the final solution breaks the identity.
+Transient "K_d has negative elements" warnings during iteration are benign only if domestic
+capital in the saved pickle still equals household wealth less domestically held debt. Check the
+pickle, not the console: `get_K_splits` floors a negative `K_d`, and a floored value in the final
+solution breaks that identity.
 
 ## Triage an RC_error by where in time it happens
 
@@ -116,8 +117,8 @@ the one PR's diff (not a branch carrying unrelated upstream merges, which once b
 state through an unrelated payroll change). Give the country repo its own worktree and venv,
 install that ogcore into it editable, invoke `.venv/bin/python` (not `uv run`, which re-syncs to
 the lock), and `assert <ogcore worktree> in ogcore.__file__` before anything else; the assert has
-caught real contamination. og-run's check should then report that local build. Use it only while
-developing an upstream change: its results do not count as evidence under the run rules, so make
-any run whose numbers matter with the preferred pattern. Keep the packaged JSON loadable on
+caught real contamination. og-run's check before a run refuses this build, by design: use it
+only while developing an upstream change. Its results never count as evidence under the run rules;
+make any run whose numbers matter with the preferred pattern. Keep the packaged JSON loadable on
 released ogcore too: tests that build a `Specifications` strip not-yet-released parameters when absent
 (`hasattr` guard), so the suite stays green on both.

@@ -32,6 +32,7 @@ MACRO_VARS = ["Y", "C", "K", "L", "r", "w"]
 FISCAL_VARS = ["D", "TR", "total_tax_revenue"]
 # Row labels where the variable name alone misleads (TR is transfers, not tax revenue).
 ROW_LABEL = {"TR": "transfers (TR)", "D": "debt (D)"}
+SPENDING_LABEL = "C: consumption spending, sum of p_i*C_i"
 REV_INSTRUMENTS = [
     ("iit_revenue", "PIT"),
     ("business_tax_revenue", "CIT"),
@@ -83,6 +84,19 @@ def scalar(x):
     return float(x.sum())  # multi-industry SS values sum across industries
 
 
+def spending(d: dict):
+    """Consumption spending at goods prices, sum over goods of p_i * C_i, where the run
+    saves both. This is total consumption with several goods or a subsistence floor;
+    OG-Core's C is then a composite in model units. None when either key is missing."""
+    p_i, c_i = get(d, "p_i"), get(d, "C_i")
+    if p_i is None or c_i is None:
+        return None
+    p_i, c_i = np.asarray(p_i, dtype=float), np.asarray(c_i, dtype=float)
+    if p_i.shape != c_i.shape:
+        return None
+    return (p_i * c_i).sum(axis=-1)
+
+
 def pct(r, b):
     with np.errstate(divide="ignore", invalid="ignore"):
         return 100.0 * (r - b) / np.abs(b)
@@ -129,6 +143,12 @@ def main() -> int:
     for v in MACRO_VARS + FISCAL_VARS:
         b, r = get(btpi, v), get(rtpi, v)
         bs, rs = get(bss, v), get(rss, v)
+        label = ROW_LABEL.get(v, v)
+        if v == "C":
+            sp = [spending(x) for x in (btpi, rtpi, bss, rss)]
+            if all(x is not None for x in sp):
+                b, r, bs, rs = sp
+                label = SPENDING_LABEL
         if b is None or r is None or bs is None or rs is None:
             missing.append(v)
             continue
@@ -138,7 +158,7 @@ def main() -> int:
         ss_chg = pct(scalar(rs), scalar(bs))
         impact[v] = (float(yearly[0]), float(ss_chg))
         row = " | ".join(f"{x:.2f}" for x in yearly)
-        L.append(f"| {ROW_LABEL.get(v, v)} | {row} | {window:.2f} | {ss_chg:.2f} |")
+        L.append(f"| {label} | {row} | {window:.2f} | {ss_chg:.2f} |")
         if v == MACRO_VARS[-1]:
             L.append("")
             L.append("## Fiscal aggregates (% change from baseline)\n")

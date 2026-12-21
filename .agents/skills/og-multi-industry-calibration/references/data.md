@@ -97,6 +97,12 @@ work's national accounts describe (the single model's, when there is one).
   the national accounts the work uses. This is where a superseded base shows.
 - **A research table against the official one** where both exist: household consumption by product,
   value added by industry [BRA].
+- **GDP at market prices** from the table (value added plus product taxes) against the national
+  accounts: a table that counts product taxes twice (in purchaser prices and again in a tax row)
+  overstates GDP; on one research SAM by 7.6% [PHL] (history: PHL).
+- **Which file the code reads.** Code that takes the first table matching a pattern in a data
+  folder picks whichever sorts first, an old vintage included: keep one table there, or name it
+  [PHL] (history: PHL).
 
 **Applies when the national accounts were rebased after the table was built.** A rebasing can
 revise numerators, not only GDP: investment, informal activity, services. The table then describes
@@ -212,6 +218,10 @@ Most silent errors in the explorations came from an account read as something it
   the table.
 - **Taxes on products are a source, not noise.** Taken out for the trace, they are the per-good
   consumption tax rates (inputs.md).
+- **A tax only some buyers pay comes off their purchases only.** VAT that producers reclaim, spread
+  over every buyer of the commodity, overstated households' electricity spending before tax by
+  about 6%. Take each tax out of the purchases of those who pay it
+  [PHL] (history: PHL).
 
 **Check.** Rebuild total value added from the traced final demand: households, government,
 investment and exports together should give back the table's value added to within a percent or
@@ -236,8 +246,7 @@ An existing mapping in a repo is something to audit, not reuse: check
 where it puts electricity, water and each good before building on it.
 
 **Why.** Filtering and grouping by code skip what they cannot match, with no error. A misspelled
-code drops out of every sum; two of three repos shipped such a mapping [PHL, ZAF] (history: PHL,
-ZAF).
+code drops out of every sum; repos have shipped such mappings [PHL, ZAF] (history: PHL, ZAF).
 
 **Also map**
 - **The employment survey's sections** to the same industries, with the same boundaries

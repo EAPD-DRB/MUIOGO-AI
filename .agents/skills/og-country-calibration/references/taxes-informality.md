@@ -61,7 +61,9 @@ to zero, since deductions, exemptions and non-filing put effective estate taxati
 of magnitude below statutory.
 
 **Warnings.** Copied statutory values collected 1–4% of GDP against almost nothing in the data.
-[ZAF, PHL, IDN, ETH, BRA]
+[ZAF, PHL, IDN, ETH, BRA] Tuned on the steady-state bequest flow, the rate misses base-year
+collections where bequests rise along the transition: tune it to the base year's collections
+against the first year's flow, gifts and bequests on the same base. [PHL] (history: PHL)
 
 **Check.** Grep the JSON: a `tau_bq` equal to a statutory rate, or copied from a sibling, is the
 error.

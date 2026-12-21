@@ -12,6 +12,7 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - og-multi-industry-calibration/references/inputs.md
 - og-multi-industry-calibration/references/alignment.md
 - shared/og-run-rules.md
+- og-solver-diagnosis/references/failure-taxonomy.md
 
 ## og-multi-industry-calibration/references/inputs.md
 
@@ -87,3 +88,16 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
 - **Evidence:** `ogcore/SS.py` (run_SS), `ogcore/TPI.py` (get_initial_SS_values, run_TPI),
   `ogcore/fiscal.py` (D_G_path) at OG-Core master 1a2e183c.
 - **When:** 2026-12-10.
+
+## og-solver-diagnosis/references/failure-taxonomy.md
+
+### A household solve stuck at a point that is not a root
+
+- **Lesson:** a transition that fails its final Euler check for one household alive at t=0, with
+  errors many orders of magnitude above tolerance and the same every iteration, is a stuck root
+  solve; an ogcore that retries from a fresh start fixes it. Skill: class M, variant.
+- **What happened:** with a hybrid pension system, one household's root finder stuck at a point
+  that was not a root and restarted from it every iteration; the run failed with errors around 1e7
+  and negative consumption. OG-Core 0.25.4 retries such households from the steady-state solution.
+- **Evidence:** OG-Core #1318 (`_retry_root_if_failed` with `fresh_x0`).
+- **When:** 2026-12-15.

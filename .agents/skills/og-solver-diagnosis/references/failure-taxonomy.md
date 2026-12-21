@@ -40,9 +40,10 @@ Model-tools [`docs/og-lessons/<CODE>.md`](https://github.com/EAPD-DRB/Model-tool
   (may still converge — OG-PHL logs show 3 occurrences then clean convergence); or transition
   breaks outright.
 - **Cause**: `zeta_K` set to an undocumented high placeholder (the 0.9 case) or other open-economy
-  dial forcing `K_d = B − D_d < 0`. The guard then floors `K_d` at `0.05·B` (`np.fmax` in
-  `aggregates.get_K_splits`) while `K_f` keeps its unfloored value, so `K = K_d + K_f` no longer
-  holds exactly in the saved output.
+  dial forcing domestic capital below zero. The guard then floors `K_d` (read how in your build's
+  `aggregates.get_K_splits`), so the saved `K_d` no longer equals household wealth less
+  domestically held debt: check that identity in the saved output, with the wealth your build
+  passes in.
 - **Remedy**: recalibrate the placeholder: tune `zeta_K` to the IIP-implied `K_f/K` level, with
   Chinn-Ito only as a prior (`og-country-calibration`). Treat the warning as a calibration smell
   even when the run converges.
@@ -155,8 +156,8 @@ Model-tools [`docs/og-lessons/<CODE>.md`](https://github.com/EAPD-DRB/Model-tool
 
 ## J. Single-threaded run mistaken for slow convergence
 
-- **Signature**: a run takes far longer than the ten-minute baseline, with a normal-looking
-  log.
+- **Signature**: a run takes far longer than an earlier run of the same model on the same
+  machine, with a normal-looking log.
 - **Cause**: no worker pool. The country examples create one; ogclews-link's command line
   defaults to 7 workers, but code that builds `runtime.RunnerConfig` directly defaults to 1 and
   creates no pool.
@@ -186,14 +187,20 @@ Model-tools [`docs/og-lessons/<CODE>.md`](https://github.com/EAPD-DRB/Model-tool
 - **Signature**: a jump in consumption (or a drop in investment) in the first years of the
   transition, patchy by age and income group; those households' first-year labour equals the
   solver's seed exactly. The run converges and its reported Euler error is small.
-- **Cause**: OG-Core solves households already alive at t=0 with `opt.root` and uses the result
-  without checking it. Where it does, the reported Euler error covers only cohorts born at t=0 or later and the constraint checker only
-  logs, so the failures are invisible. On KOR, solving those cohorts moved year-two
-  consumption from 62.9% to 50.5% of GDP (history: KOR). It looks exactly like an
-  initial-wealth problem.
-- **Remedy**: check whether your ogcore has the fix (a `_solve_household` retry and a reported
-  "cohorts alive at the start" Euler error in the log). If not, recompute those cohorts'
+- **Cause**: the household solves for cohorts alive at t=0 can fail without the run saying so.
+  Older ogcore used the result unchecked and reported Euler errors only for cohorts born at t=0
+  or later. On KOR, solving those cohorts moved year-two consumption from 62.9% to 50.5% of GDP
+  (history: KOR). It looks exactly like an initial-wealth problem.
+- **Remedy**: read how your build solves and retries those households (the household solve and
+  its retry in `TPI.py`) and whether it reports their errors. If it does not, recompute their
   first-order conditions from the saved path before changing any initial-wealth setting.
+- **Variant: a household solve stuck at a point that is not a root.** Signature: the transition
+  ends with an Euler-error failure for a household alive at t=0, errors many orders of magnitude
+  above tolerance, sometimes negative consumption, the same every iteration (seen with a hybrid
+  pension system). Cause: the root finder restarts from where it stuck. Remedy: an ogcore whose
+  retry starts afresh from the steady-state solution (OG-Core #1318; check your build's retry);
+  do not tune `nu`, initial wealth or a preference parameter for it. A preference change that
+  made one such failure go away is a workaround, not a calibration [ETH] (history: ETH).
 
 ## N. Slow transition from a straggler worker
 
