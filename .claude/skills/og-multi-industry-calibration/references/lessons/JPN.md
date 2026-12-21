@@ -24,6 +24,7 @@ branch went on to a separate calibration after 2026-08-18; nothing below comes f
 
 Contents (by the skill file each entry backs; search a file for its `###` headings)
 - og-country-calibration/SKILL.md
+- og-country-calibration/references/method.md
 - og-country-calibration/references/macro-open-economy.md
 - og-country-calibration/references/fiscal-consistency.md
 - og-country-calibration/references/households-demographics.md
@@ -90,6 +91,8 @@ Contents (by the skill file each entry backs; search a file for its `###` headin
   https://github.com/marcelolafleur/OG-JPN/blob/e438fa2/examples/validate_japan.py ;
   `docs/CALIBRATION_JOURNEY.md` section 6.
 - **When:** 2026-08 (2026-08-10).
+
+## og-country-calibration/references/method.md
 
 ### Finding every lever on a moment: the `K/Y` miss, the `beta` that failed, and the world rate
 

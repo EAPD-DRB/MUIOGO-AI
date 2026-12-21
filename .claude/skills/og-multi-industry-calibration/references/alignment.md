@@ -27,7 +27,8 @@ reaches the multi-industry model at load time.
 
 **Examples.**
 - What usually belongs in the overlay: `M`, `I`, `alpha_c`, `io_matrix`, `gamma`, `gamma_g`,
-  `epsilon`, `Z`, `c_min` by good, `chi_n` and `chi_b` (converted, below), and `tau_c` or
+  `epsilon`, `Z`, `c_min` by good, `chi_n` and `chi_b` (converted, below, unless goods are measured
+  so that no conversion is needed), and `tau_c` or
   `cit_rate` only where they differ by good or industry. [PHL] [ZAF] [BRA] `gamma_g` and
   `epsilon` appear even when equal to the base, because OG-Core does not broadcast them across
   industries (inputs.md, Public capital).
@@ -41,8 +42,8 @@ reaches the multi-industry model at load time.
 - A self-contained multi-industry file (a full copy of the base with the industry keys merged in)
   drifts as soon as the base moves: on IDN 28 keys no longer matched the base, demographics and
   fiscal targets among them. (history: IDN, ZAF)
-- An overlay that repeats a base value overrides the base silently when the base moves: ZAF's
-  overlay kept `tau_c` at 0.18 after the base moved to 0.1586. (history: ZAF)
+- An overlay that repeats a base value overrides the base silently when the base moves: it kept
+  an old consumption-tax rate after the base was recalibrated. (history: ZAF)
 - Loaded alone, the overlay falls back to OG-Core's own defaults (a US calibration) for everything
   it omits, with no error. (history: ZAF)
 
@@ -236,10 +237,10 @@ stalled [PHL] (history: PHL). Neither setting fixes a fiscal runaway (og-solver-
   fresh solve. Loosen only as far as needed, only for that run, and report it. (history: PHL)
 - A failed cold solve says nothing against the calibration: use continuation, not seed tuning.
 - **The transition's starting path.** Check how your ogcore builds the first guess of `w` and `r`
-  for the transition (`TPI.run_TPI`, before the iteration loop). On master and the builds seen it
-  applies the last industry's factor shares to aggregate output, capital and labour; where the last
-  industry's capital share differs much from the economy's, the guess is far off in every period,
-  including the steady-state tail, and the first iteration explodes (one model: guessed `r` 17%
+  for the transition (`TPI.run_TPI`, before the iteration loop): does it apply the last industry's
+  factor shares to aggregate output, capital and labour? Where it does and the last industry's
+  capital share differs much from the economy's, the guess is far off in the periods before the
+  steady state, and the first iteration explodes (one model: guessed `r` 17%
   against 3.6% in its steady state; an iteration took eight minutes and the distance was 1,700).
   Read the paths a one-iteration probe saves before blaming the calibration; the fix is a guess
   from the last industry's own output, labour and capital (history: ETH, OGC).
@@ -277,8 +278,11 @@ the single-industry model.
 - **Value everything at prices:** consumption as each good's quantity times its price, government
   consumption and infrastructure at their composite prices, value added as each industry's price
   times its output. A dashboard written for one good sums quantities and reports nonsense once
-  there are several [ETH] (history: ETH). A bug in the repo's own scoring is fixed or reported
-  there; a number the repo has no route for follows og-country-calibration's validation guidance.
+  there are several [ETH] (history: ETH). This holds for the steady-state dashboard as much as the
+  transition's: the priced steady state matches the last transition years. Growth over time is measured at the
+  base year's prices, since relative prices move along the path [PHL] (history: PHL). A bug in the
+  repo's own scoring is fixed or reported there; a number the repo has no route for follows
+  og-country-calibration's validation guidance.
 - **Score spending and the foreign accounts** in the first years: consumption, investment,
   government, exports and imports, and the foreign accounts as stocks and flows (foreign-owned
   capital, foreign investment, the current account). A `zeta_K` tuned to the foreign-owned stock
@@ -332,9 +336,13 @@ State these with results:
 
 - The overlay holds exactly the intended keys; the packaged overlay equals the builder's output.
 - Base then overlay leaves economy-wide values equal to the base's.
-- `chi_n` and `chi_b` equal base × `k^(σ−1)`, clipped at the cap; the count of clipped ages.
-- `alpha_c` sums to 1; every `io_matrix` row sums to 1; the last industry's `Z` is 1; every `Z`
-  within OG-Core's range; `gamma_g` and `epsilon` have M values, `gamma_g` equal to the base's.
+- With the preference conversion: `chi_n` and `chi_b` equal base × `k^(σ−1)`, clipped at your
+  ogcore's `chi_n` cap (scaling can push values that were under it in the base over it [PHL, ETH]); the
+  count of clipped ages. With goods measured so the constant disappears: `chi_n` and `chi_b` equal
+  the base's, and every `io_matrix` row sums to `1/k`.
+- `alpha_c` sums to 1; every `io_matrix` row sums to 1 (or to `1/k`, above); every industry price
+  is 1 in the table's year where the level is anchored to data, or the last industry's `Z` is 1
+  where the level is a convention (inputs.md); every `Z` within OG-Core's range; `gamma_g` and `epsilon` have M values, `gamma_g` equal to the base's.
 - Aggregates reproduce the single model where they should (VA-weighted `gamma`, collections).
 - Numbers and tables quoted in the docs equal the builder's output.
 - The equivalence test (mark it local if slow).

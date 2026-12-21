@@ -144,7 +144,10 @@ creditor's steady state cannot run a trade surplus: compare only the sign of ste
 the sign of `K_f`, and score `NX` in the early years. [JPN, KOR]
 
 **Warnings.** A steady state can land close while the first years miss badly (a mis-set initial
-wealth), and a steady-state miss can be right for a country still in transition.
+wealth), and a steady-state miss can be right for a country still in transition. A steady-state
+age profile (consumption, wealth) is a cohort's life under productivity growth, not a cross-section
+of today's ages: compare it with a survey's cross-section only after taking out the growth term, or
+score the survey against the first years of the transition. [PHL] (history: PHL)
 
 ## Traps when adding rows
 

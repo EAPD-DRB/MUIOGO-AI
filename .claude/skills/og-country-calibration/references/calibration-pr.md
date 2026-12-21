@@ -53,7 +53,9 @@ cannot load it. Releasing is a step to take only on the user's go.
 
 **Check.** Does the repo publish on every merge to main? Does a plain `pip install` of the package
 load its packaged calibration into the installed ogcore (a smoke test that builds the
-specifications from the JSON with errors raised)?
+specifications from the JSON with errors raised)? Does the built package contain every data file
+the calibration reads, a multi-industry overlay included (list the files in the built wheel)?
+[PHL] (history: PHL)
 
 ## What the docs carry
 

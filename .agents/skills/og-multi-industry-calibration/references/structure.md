@@ -128,14 +128,26 @@ your table decides, not a rule.
 - **Where the build normalises by the last industry,** `Z` and prices are relative to it. Code
   that normalises by position (`Z / Z[-1]`) changes the numeraire silently if someone reorders the
   mapping; assert the last industry's name.
+- **The wage at the world rate.** Read how your build computes the open-economy wage that sets
+  capital demand at the world rate: which industry's capital share and productivity it uses, and
+  whether public capital enters. Where it uses the last industry's, the foreign-owned share depends
+  on the order of industries and on that industry's parameters, and a `zeta_K` fitted on the
+  single-industry model does not carry over: refit it to the foreign-owned share. Symptom: the
+  foreign-owned share far off after moving to multi-industry [PHL] (history: PHL).
 - **For CLEWs coupling:** where the last industry's price is the numeraire, a cost push on it shows
   up in factor prices rather than its own price, and the choice changes how an electricity price
-  reaches the other industries. Run the same electricity price with each candidate before settling
-  (electricity.md).
+  reaches the other industries. Read what your build still ties to the last position (the
+  numeraire, demand only it supplies, remittances and aid, the open-economy wage). Where several
+  apply, run the same electricity price with each candidate before settling (electricity.md).
+  Where only the open-economy wage does, solves in two orders, baseline and reform, show whether order
+  matters, in place of those runs, but only with foreign capital on, at the calibrated `zeta_K`:
+  with `zeta_K` 0 the world-rate wage never enters, and two orders that matched to 1e-11 gave
+  foreign-owned capital shares of 13% and 22% once it was on [PHL] (history: PHL).
 
 **Check.** The static check for every candidate, with how exports were treated; solved value-added
 shares by industry against the data, with the gap on the last industry stated; for CLEWs work, the
-electricity cost push under each candidate. Report with results that the last industry's nominal
+electricity cost push under each candidate, or the reading and the solves, with foreign capital
+on, that show order does not matter. Report with results that the last industry's nominal
 output share holds all non-consumption demand, net of remittances and aid, and is not a
 value-added share.
 
@@ -147,8 +159,8 @@ industry whose value added is mostly such income gets a capital share near 1, wh
 for the solver and meaningless for policy.
 
 **Examples**
-- **Fold real estate into a broader services or finance group.** Every multi-industry build has done
-  so; an earlier draft that kept it separate found a capital share of 0.98 [BRA] (history: BRA).
+- **Fold real estate into a broader services or finance group.** An earlier draft that kept it
+  separate found a capital share of 0.98 [BRA] (history: BRA).
   Folding it dilutes that group's effective corporate tax (imputed rent sits in the denominator but
   is not taxed); say so.
 - **The same for any activity whose surplus is mostly rent**, unless the questions need it on its

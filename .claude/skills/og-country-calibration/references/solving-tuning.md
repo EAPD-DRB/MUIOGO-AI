@@ -33,10 +33,11 @@ dials, then `zeta_K`, then patience.
 
 ## The tuning loop
 
-**Principle.** Tuning uses real solves through the repo's tuning script: it loads the packaged JSON
-plus an overrides file, solves, prints model against target, and writes the next round's overrides
-with every setting carried forward. Several repos have one (`examples/tune.py`,
-`examples/tune_ss.py`); a repo without one gets it as its own change. [ZAF, ETH, PHL]
+**Principle.** Tuning uses real solves of the packaged JSON plus an overrides file, model against
+target, with every setting carried into the next round. Where the repo has a tuning script
+(`examples/tune.py`, `examples/tune_ss.py` in several), use it. Where it has none, tune by this
+method with the repo's example from the installed copy, and propose a script only if the repo will
+keep needing it: every script is a step for whoever updates the calibration next. [ZAF, ETH, PHL]
 
 **Examples.** Static dials (the income-tax scale; `tau_c`, matched in the model because its base is
 the model's own consumption; the corporate factor; `p_wealth`; `tau_bq`; `r_gov_shift`; `zeta_K`)
@@ -70,9 +71,9 @@ confident explanations not computed from the output sent the work the wrong way.
 ## Watch a run; do not wait on it
 
 **Principle.** From launch, read the log and the workers' CPU: CPU near the number of workers, the
-steady state in seconds to a couple of minutes, no repeated "initial guess" restarts. Stop early
-when the log shows restarts or the steady state runs far longer than expected, and diagnose
-(og-solver-diagnosis).
+steady state in seconds to a couple of minutes, no repeated restarts (each logs `SS using initial
+guess factors …`; check your build prints it). Stop early when the log shows restarts or the steady
+state runs far longer than expected, and diagnose (og-solver-diagnosis).
 
 **Warnings.** Stalled runs left unwatched for an hour were read afterwards as one long attempt when
 they were a ladder of restarts. [ETH]
