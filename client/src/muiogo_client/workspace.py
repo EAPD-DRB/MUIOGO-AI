@@ -516,6 +516,19 @@ def _git_ref(path):
         return None
 
 
+def _link_record(muiogo_path, link_path):
+    """The link: one given explicitly (a development checkout with its own environment), else the
+    one MUIOGO ships in its oglink/ folder, run with MUIOGO's Python."""
+    if link_path:
+        return {"path": str(link_path), "ref": _git_ref(link_path),
+                "python": str(venv_python(link_path) or venv_python(muiogo_path) or "")}
+    own = Path(muiogo_path) / "oglink"
+    if (own / "oglink" / "__init__.py").is_file():
+        return {"path": str(own), "ref": _git_ref(muiogo_path),
+                "python": str(venv_python(muiogo_path) or ""), "source": "MUIOGO"}
+    return {"path": None, "ref": None, "python": None}
+
+
 def build_manifest(muiogo_path, og_models=(), link_path=None, port=LIVE_PORT,
                    workspace=None, kind="adopted"):
     """A manifest describing installations that already exist on this machine."""
@@ -561,9 +574,7 @@ def build_manifest(muiogo_path, og_models=(), link_path=None, port=LIVE_PORT,
                                          state_root() / "og-state")),
         },
         "muiogo_ai": {"path": None, "ref": None, "client_python": None},
-        "ogclews_link": ({"path": str(link_path), "ref": _git_ref(link_path),
-                          "python": str(venv_python(link_path) or "")}
-                         if link_path else {"path": None, "ref": None, "python": None}),
+        "ogclews_link": _link_record(muiogo_path, link_path),
         "og_models": models,
         "clews_cases": [{"key": None, "case": c} for c in cases],
         "solvers": {"glpsol": shutil.which("glpsol"), "cbc": shutil.which("cbc")},

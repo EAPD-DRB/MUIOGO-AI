@@ -232,12 +232,8 @@ by hand instead:
    bash og-install.sh --repo og-phl --dest ~/.muiogo/og-models --yes
    ```
 
-3. **ogclews-link** — clone it and run its setup:
-
-   ```bash
-   git clone https://github.com/marcelolafleur/ogclews-link.git
-   cd ogclews-link && ./scripts/setup.sh --og-path ~/.muiogo/og-models/OG-PHL
-   ```
+3. **The OG-CLEWS link** — nothing to install: it comes with MUIOGO, in its `oglink/` folder,
+   and runs with MUIOGO's Python (see `oglink/README.md` there).
 
 ## For contributors
 

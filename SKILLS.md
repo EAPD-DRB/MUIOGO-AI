@@ -85,7 +85,7 @@ for Codex) and restart the assistant.
 
 | Skill | What it does |
 |---|---|
-| `og-clews-linked-run` | Runs coupled analyses through ogclews-link: an energy or climate policy's effect on the economy, through a named transmission channel. |
+| `og-clews-linked-run` | Runs coupled analyses through the OG-CLEWS link that comes with MUIOGO: an energy or climate policy's effect on the economy, through a named transmission channel. |
 
 ## OG — macroeconomic country models
 

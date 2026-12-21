@@ -3,7 +3,8 @@
     muiogo-ai link baselines                      solved OG baselines this installation can couple to
     muiogo-ai link run coupled --case <case> --base <run> --reform <run>
 
-Everything is found from this installation's manifest: the link's own command, the two solved
+Everything is found from this installation's manifest: the link (MUIOGO's oglink, run with
+MUIOGO's Python, as MUIOGO's app runs it), the two solved
 CLEWs runs (by case and run name), and a solved OG baseline for the country (the newest
 multi-industry one: the country's official example output, or a MUIOGO OG run). Results go to
 <workspace>/link-runs. Anything can still be given explicitly (--og-baseline PATH, --out PATH).
@@ -45,13 +46,20 @@ def _link_dir(world):
     return Path(path)
 
 
-def _link_command(link):
-    for name in ("oglink", "ogclews-link"):
-        for rel in (f"Scripts/{name}.exe", f"bin/{name}"):
-            cand = link / ".venv" / rel
-            if cand.exists():
-                return cand
-    raise LinkError(f"the link at {link} has no environment; run the installer again to repair it")
+def _link_python(world):
+    """The Python that runs the link: the one the manifest records (MUIOGO's), else the link
+    folder's own environment (an installation made before the link moved into MUIOGO)."""
+    link = _link_dir(world)
+    for cand in ((world.data.get("ogclews_link") or {}).get("python"), workspace.venv_python(link),
+                 workspace.venv_python(link.parent)):
+        if cand and Path(cand).exists():
+            return Path(cand)
+    raise LinkError(f"no Python found to run the link at {link}; run the installer again to repair it")
+
+
+def _link_command(world):
+    """`<python> -m oglink`, run from the link's folder: MUIOGO's app runs it the same way."""
+    return [str(_link_python(world)), "-m", "oglink"]
 
 
 def _models(world):
@@ -112,7 +120,7 @@ def find_baselines(world, model):
             found.append({"path": run, "source": f"MUIOGO OG run {run.parent.parent.name}/{run.name}"})
     if not found:
         return []
-    link_py = workspace.venv_python(_link_dir(world))
+    link_py = _link_python(world)
     counts = []
     if link_py:
         r = subprocess.run([str(link_py), "-I", "-c", _INDUSTRIES,
@@ -167,7 +175,7 @@ def _run_dir(world, case, run):
 
 def cmd_run(args, world):
     link = _link_dir(world)
-    command = _link_command(link)
+    command = _link_command(world)
     model = pick_model(world, args.country)
     base = _run_dir(world, args.case, args.base)
     reform = _run_dir(world, args.case, args.reform)
@@ -197,7 +205,7 @@ def cmd_run(args, world):
                   file=sys.stderr)
         baseline = best["path"]
     out = Path(args.out).expanduser().resolve() if args.out else Path(world.data["workspace"]) / "link-runs"
-    cmd = [str(command), "run", args.experiment, "--country", model["key"],
+    cmd = [*command, "run", args.experiment, "--country", model["key"],
            "--clews-base", str(base / "csv"), "--clews-reform", str(reform / "csv"),
            "--clews-run", str(reform), "--out", str(out)]
     if baseline:
@@ -223,7 +231,7 @@ def cmd_passthrough(args, world):
     env = dict(os.environ)
     if world.og_state_dir:
         env["MUIOGO_OG_DATA_DIR"] = str(world.og_state_dir)
-    return subprocess.call([str(_link_command(link)), *sub], cwd=str(link), env=env)
+    return subprocess.call([*_link_command(world), *sub], cwd=str(link), env=env)
 
 
 def add_parser(sub):

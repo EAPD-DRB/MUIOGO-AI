@@ -144,7 +144,7 @@ country-specific; usually it is not. If you cannot tell which is which, say so.
 ## Explaining the linkage
 
 Say which direction the signal travels and through which channel — the link names
-them explicitly (`ogclews-link channels`, with `clews->og` and `og->clews`
+them explicitly (`muiogo-ai link channels`, with `clews->og` and `og->clews`
 labels). "The energy system affects the economy" is not an explanation; "the
 CLEWS electricity price enters OG as a cost-push across industries" is. Different
 channels give different answers to the same policy by design, so naming the
