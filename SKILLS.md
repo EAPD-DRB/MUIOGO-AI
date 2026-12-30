@@ -85,7 +85,7 @@ for Codex) and restart the assistant.
 
 | Skill | What it does |
 |---|---|
-| `og-clews-linked-run` | Runs coupled analyses through the OG-CLEWS link that comes with MUIOGO: an energy or climate policy's effect on the economy, through a named transmission channel. |
+| `og-clews-linked-run` | Joins a CLEWs case and an OG model with the link that comes with MUIOGO: checks if they can run together, makes the joint baseline, and runs scenarios in both until they agree. |
 
 ## OG — macroeconomic country models
 
