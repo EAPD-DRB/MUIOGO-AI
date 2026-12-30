@@ -72,7 +72,12 @@ muiogo-ai link simulate  --case <case>_linked --clews <policy run>_LINKED
 ```
 
 `muiogo-ai link` fills in the country, the solved economy, the folders and the server, and prints what it
-filled in. Anything you type yourself wins. `--help` after a command shows the link's own help.
+filled in. Anything you type yourself wins. `--help` after a command shows the link's own help. Afterwards:
+
+```bash
+muiogo-ai link scenarios          # every scenario that was run, and a page that sets up to four side by side
+muiogo-ai link results "<name>"   # the figures and tables of one
+```
 
 ### 1. preflight: can the two run together?
 
@@ -104,7 +109,7 @@ New policies are made **in the linked case**, with `muiogo-scenarios`.
 | Who pays the extra cost | `--budget-pays "electricity in homes=50"`, and `--budget-money` for where the budget finds it |
 | A carbon price in CLEWs | `--carbon-money`: who gets the money. The run stops without it |
 | What each connection adds | `--each-channel`: a few more solves of the economy |
-| The same scenario again, or a variation | `--from scenario.json`, plus what changes |
+| The same scenario again, or a variation | `--from "<name>"`, plus what changes. `link scenarios` lists the names |
 
 Run it with `--dry-run` first: it says in words what happens in each model and what is missing, and solves
 nothing. Show that to the user, then ask for the go.
@@ -136,12 +141,21 @@ Results are in `<workspace>/link-runs/scenarios/<name>/`:
 
 | File | What it holds |
 |---|---|
+| `results.html` | **start here**: the main results, then what each connection sent and what came of it. Show it to the user |
+| `results.csv`, `figures/` | the same numbers, and each figure as a file for a report |
 | `scenario.json` | everything needed to repeat the scenario, and the answer |
 | `loop.html` | the rounds, and how close the two models are |
 | `round<last>/coupled/macro_table.csv` | the economy, change from the baseline |
 | `round<last>/clews/csv` | the CLEWs plan that goes with it |
 | `round<last>/coupled/oglink_manifest.json` | every input, every connection, the versions |
 | `each_channel/each_channel.csv` | what each connection adds, by year |
+
+To compare scenarios, use `muiogo-ai link scenarios` and show its `scenarios.html`; `scenarios.csv` beside it has one row
+for each scenario and result. Do not draw these figures again by hand. The final CLEWs plan is also a run of the linked
+case in MUIOGO, with the scenario's name. It is an answer: do not use it as the policy of another scenario.
+
+A scenario travels with its linked case: whoever gets the case (MUIOGO's export) sees it in their own list and can run
+it again by name.
 
 Use the two results of the **last round together**. The policy run in the linked case is the plan *before* the
 economy reacted. When interpreting:
@@ -199,6 +213,7 @@ Copy this and work through it:
 - [ ] A linked case exists for this OG baseline. If not: `link connect`, after the go.
 - [ ] `link simulate --dry-run` shown to the user, with the expected duration. Launch only after the explicit go.
 - [ ] The run says the two models agree, or the report says how far apart they are.
+- [ ] `results.html` shown to the user.
 - [ ] Results read from the last round of both models, as a change from the baseline.
 ```
 

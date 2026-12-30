@@ -4,6 +4,8 @@
     muiogo-ai link preflight --case <case> --base <run> --policy <run>     can the two models run together
     muiogo-ai link connect --case <case> --base <run> --policies <run>     once for a country
     muiogo-ai link simulate --case <case>_linked --clews <policy>          every scenario
+    muiogo-ai link scenarios                      the scenarios that were run, side by side
+    muiogo-ai link results "<name>"               the figures and tables of one
     muiogo-ai link run coupled --case <case> --base <run> --reform <run>   one pass, nothing goes back
 
 Everything is found from this installation's manifest: the link (MUIOGO's oglink, run with
@@ -245,15 +247,15 @@ def _official_baseline(world, model):
 
 
 def cmd_two_models(args, world):
-    """`link preflight | connect | simulate`: the link's own commands, with what this installation knows filled in. Everything
+    """`link preflight | connect | simulate | scenarios | results`: the link's own commands, with what this installation knows filled in. Everything
     typed after the command goes to the link unchanged and wins over what is filled in; `--help` shows the link's own help."""
     link, name, rest = _link_dir(world), args.link_command, list(args.rest)
     typed = {a.split("=", 1)[0] for a in rest if a.startswith("--")}
     more, wants_help = {}, bool(typed & {"--help"}) or "-h" in rest
     if not wants_help:
         more["--datastorage"] = world.data_storage
-        more["--out"] = Path(world.data["workspace"]) / "link-runs" / {"simulate": "scenarios"}.get(name, name)
-        if name != "simulate":                  # simulate reads both from the linked case
+        more["--out"] = Path(world.data["workspace"]) / "link-runs" / {"simulate": "scenarios", "results": "scenarios"}.get(name, name)
+        if name in ("preflight", "connect"):    # the others read both from the linked case
             wanted = next((b for a, b in itertools.pairwise(rest) if a == "--country"),
                           next((a.split("=", 1)[1] for a in rest if a.startswith("--country=")), None))
             model = pick_model(world, wanted)
@@ -279,7 +281,7 @@ def cmd_two_models(args, world):
 
 def add_parser(sub):
     p = sub.add_parser("link", help="the OG-CLEWS link by name: link models | list | channels | baselines | "
-                                    "preflight | connect | simulate | run")
+                                    "preflight | connect | simulate | scenarios | results | run")
     lsub = p.add_subparsers(dest="link_command", required=True)
     for name, text in (("models", "the OG models the link can use, and whether each can couple on energy"),
                        ("list", "the link's named experiments"),
@@ -290,7 +292,9 @@ def add_parser(sub):
     q.set_defaults(func=_entry(cmd_baselines))
     for name, text in (("preflight", "can this CLEWs case and this OG model run together, and what to do first (solves nothing)"),
                        ("connect", "once for a country: a copy of the CLEWs case that fits the OG baseline"),
-                       ("simulate", "one scenario in both models, repeated until they agree")):
+                       ("simulate", "one scenario in both models, repeated until they agree"),
+                       ("scenarios", "the scenarios that were run: a list, and a page that compares them"),
+                       ("results", "the figures and tables of one scenario, by its name")):
         # "+" as the prefix: every option belongs to the link, this client does not read them
         q = lsub.add_parser(name, help=text, prefix_chars="+", add_help=False)
         q.add_argument("rest", nargs="*")
