@@ -163,6 +163,10 @@ economy reacted. When interpreting:
 - **Did they agree?** The end of the run says so, and `scenario.json` has it under `agreed`. If not, say how far
   apart they were.
 - **Always a change from the baseline**, for a named year, never a forecast.
+- **Name a year before the debt rule, or give the rule's part.** From a set year on (2036 for the Philippines, shaded in the
+  figures) the economy changes public services every year to bring public debt back to its target, with the scenario and without it.
+  `results.html` says how much of the change that rule makes. A small part: later years stand. A large part: they mostly show how the
+  debt is paid, so lead with the last year before the rule, which every figure gives.
 - **Say which connection produced the effect.** `--each-channel` measures it. The meaning of each is in the link's
   `docs/connections.md`.
 - **A connection that did nothing is named.** "Adds nothing in this scenario" is right for the carbon price when the
