@@ -97,7 +97,8 @@ user's own case does not change. It solves CLEWS once or twice for the base run 
 again only when the OG baseline or the CLEWs base run changes, under another `--name`: it never writes over a
 linked case, because that case holds people's policies.
 
-New policies are made **in the linked case**, with `muiogo-scenarios`.
+New policies are made **in the linked case**, with `muiogo-scenarios`. `link scenarios` says from which case and for which
+economy each linked case was made. A case that ends in `_loop` is the link's own working copy: leave it alone.
 
 ### 3. simulate: every scenario
 
@@ -111,15 +112,16 @@ New policies are made **in the linked case**, with `muiogo-scenarios`.
 | What each connection adds | `--each-channel`: a few more solves of the economy |
 | The same scenario again, or a variation | `--from "<name>"`, plus what changes. `link scenarios` lists the names |
 
-Run it with `--dry-run` first: it says in words what happens in each model and what is missing, and solves
-nothing. Show that to the user, then ask for the go.
+Run it with `--dry-run` first: it says in words what the plan changes, what it costs, what electricity is made from with it
+and without it, what is missing, and how long the last run took here. It solves nothing. Show that to the user, then ask for the go.
+Read the electricity line against the plan's name: a "phase-out by 2040" can leave coal in 2040, or burn more of it before.
 
 The two models are then solved in turn. It stops when no demand differs by more than 1% (`--close-enough`), or
 after six rounds (`--rounds`). `loop.html` shows the progress and refreshes by itself: give the user its path at
 the start.
 
-**How long.** Each round solves CLEWs once and the economy once, and most scenarios need two to four rounds. Take
-the times from an earlier run on this machine. Propose the command with its duration and wait for the go.
+**How long.** Each round solves CLEWs once and the economy once, and most scenarios need two to four rounds. The dry run says
+how long the last one took on this machine. Propose the command with its duration and wait for the go.
 
 **Workers.** The default is 7 processes. Never pass `--workers 1`.
 
@@ -129,11 +131,12 @@ it used; check them before you report.
 ## The solved economy
 
 `preflight` and `connect` need a solved OG baseline with several industries. `muiogo-ai link baselines` lists them.
-The country's own example output is used by itself; a baseline from your own script has to be named with
-`--og-baseline <folder>`. With none, solve the country's multi-industry example first (`og-run`).
+The newest one made by the country's own example or on MUIOGO's OG page is used by itself, and a linked case keeps the one it was
+linked to; a baseline from your own script has to be named with `--og-baseline <folder>`. With none, solve the country's multi-industry example first (`og-run`).
 
 The first solve can print `nan` for a few minutes: the first starting guess failed and the next one is tried. Let
-it go on. It has failed only when the run stops with an error.
+it go on. It has failed only when the run stops with an error. "Failed to retrieve population data from UN" is no failure either: the
+model reads the same data from an archive on GitHub.
 
 ## Reading the outcome
 
@@ -145,7 +148,7 @@ Results are in `<workspace>/link-runs/scenarios/<name>/`:
 | `results.csv`, `figures/` | the same numbers, and each figure as a file for a report |
 | `scenario.json` | everything needed to repeat the scenario, and the answer |
 | `loop.html` | the rounds, and how close the two models are |
-| `round<last>/coupled/macro_table.csv` | the economy, change from the baseline |
+| `round<last>/coupled/macro_table.csv` | the economy model's own table. Its GDP is at each year's own prices: quote GDP from `results.csv` |
 | `round<last>/clews/csv` | the CLEWs plan that goes with it |
 | `round<last>/coupled/oglink_manifest.json` | every input, every connection, the versions |
 | `each_channel/each_channel.csv` | what each connection adds, by year |
@@ -165,20 +168,25 @@ economy reacted. When interpreting:
 - **Always a change from the baseline**, for a named year, never a forecast.
 - **Name a year before the debt rule, or give the rule's part.** From a set year on (2036 for the Philippines, shaded in the
   figures) the economy changes public services every year to bring public debt back to its target, with the scenario and without it.
-  `results.html` says how much of the change that rule makes. A small part: later years stand. A large part: they mostly show how the
-  debt is paid, so lead with the last year before the rule, which every figure gives.
+  `results.html` says how much the scenario adds to that, in % of GDP. Less than a tenth of the change in GDP: later years stand, and
+  you give both numbers. More: they mostly show how the debt is paid, so lead with the last year before the rule. But check that the
+  plan has done its work by then. If it has cost little so far, GDP can be up in that year and down later: give both years.
+- **Three costs, one plan.** The preview gives the cost before the economy answers. *Extra cost of the plan* in the results is what the
+  same services cost more. The table in the log is the change in all spending, which is less, because people use less. Quote the second.
+- **Read the `[check]` lines** in the log: they name inputs that look wrong. Pass on those that touch the answer.
 - **Say which connection produced the effect.** `--each-channel` measures it. The meaning of each is in the link's
   `docs/the-nine-connections.md`, with a picture of each to show the user.
 - **A connection that did nothing is named.** "Adds nothing in this scenario" is right for the carbon price when the
   plan has none. For another one, find out why before you report.
-- **Know the limits** in `docs/connections.md`, "Known limits": homes react strongly to prices and firms do not.
+- **Know the limits** in `docs/connections.md`, "Known limits": homes react strongly to prices and firms do not. Homes spend a fixed
+  part of their budget on electricity, so their total bill hardly moves in the model: report the price and the use, not the bill.
 - **Direction matters.** A `clews->og` result is the economy responding to the
   energy system. An `og->clews` result is the energy system responding to the
   economy. Do not describe one as the other.
-- **Is this run still current?** Before reporting from an existing run folder, compare its
-  date with the link's later fixes (its `STATUS.md`, any coordination notes, `git log` since
-  the run) and with later runs on newer calibrations. A run that predates a channel fix, or
-  that a newer run supersedes, is history: say so rather than reporting it as the answer.
+- **Is this run still current?** `scenario.json` has the version of the link under `started_from`, `versions`. If
+  `git -C <workspace>/MUIOGO log --oneline <version>..HEAD -- oglink/oglink` lists anything, the link has changed since. Then run
+  the scenario again with `--from "<name>"` before you report it, or before you compare it with a new one: it takes minutes, and it
+  says at the end if the answer is the same. A run on an older calibration is history: say so.
 - **Tabulate from the run's own outputs**, not the `OUTPUT_BASELINE` / `OUTPUT_REFORM` layout that
   `og-scenario-report` expects. For multi-industry consumption quote `p_tilde·C`, not raw `C`.
 

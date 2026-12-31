@@ -246,6 +246,15 @@ def _official_baseline(world, model):
     return found[0]["path"] if found else None
 
 
+def _value(rest, option):
+    """What was typed for an option, as `--case X` or `--case=X`."""
+    return next((b for a, b in itertools.pairwise(rest) if a == option), next((a.split("=", 1)[1] for a in rest if a.startswith(option + "=")), None))
+
+
+def _is_linked(world, case):
+    return bool(case) and (Path(world.data_storage) / case / "oglink" / "linked.json").is_file()
+
+
 def cmd_two_models(args, world):
     """`link preflight | connect | simulate | scenarios | results`: the link's own commands, with what this installation knows filled in. Everything
     typed after the command goes to the link unchanged and wins over what is filled in; `--help` shows the link's own help."""
@@ -256,11 +265,9 @@ def cmd_two_models(args, world):
         more["--datastorage"] = world.data_storage
         more["--out"] = Path(world.data["workspace"]) / "link-runs" / {"simulate": "scenarios", "results": "scenarios"}.get(name, name)
         if name in ("preflight", "connect"):    # the others read both from the linked case
-            wanted = next((b for a, b in itertools.pairwise(rest) if a == "--country"),
-                          next((a.split("=", 1)[1] for a in rest if a.startswith("--country=")), None))
-            model = pick_model(world, wanted)
+            model = pick_model(world, _value(rest, "--country"))
             more["--country"] = model["key"]
-            if "--og-baseline" not in typed:
+            if "--og-baseline" not in typed and not (name == "preflight" and _is_linked(world, _value(rest, "--case"))):   # the link knows the one it was linked to
                 baseline = _official_baseline(world, model)
                 if baseline:
                     more["--og-baseline"] = baseline
@@ -276,6 +283,7 @@ def cmd_two_models(args, world):
     if world.og_state_dir:
         env["MUIOGO_OG_DATA_DIR"] = str(world.og_state_dir)     # this installation's models, only
     env["OGLINK_MUIOGO_URL"] = world.url                        # the server that solves CLEWS
+    env["OGLINK_COMMAND"] = f"{workspace.command_name()} link"  # what the link's messages tell people to type
     return subprocess.call([*_link_command(world), name, *rest, *filled], cwd=str(link), env=env)
 
 

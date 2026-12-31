@@ -905,7 +905,7 @@ def cmd_serve(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="muiogo", description=__doc__,
+        prog=workspace.command_name(), description=__doc__,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default=None,
                         help=f"server URL (default: the workspace's, else {DEFAULT_URL})")
