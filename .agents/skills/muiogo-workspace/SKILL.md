@@ -37,7 +37,7 @@ model data    <workspace>/MUIOGO/WebAPP/DataStorage
 server URL    http://127.0.0.1:5102
 server        not running   (start it: muiogo-ai serve)
   case        CLEWs Demo
-  case        Philippines_v12_ENV_LAND_WATER_DIAGNOSTIC
+  case        Philippines_v36
   OG model    og-phl  <workspace>/og-models/OG-PHL
   link        <workspace>/MUIOGO/oglink
   solvers     glpk=True cbc=True
@@ -128,7 +128,7 @@ it from the request, not from the country name:
 - Mentions both, or "the effect of the energy plan on the economy" → this is a
   **coupled** OG-CLEWS question; you need the link.
 - Genuinely unclear → ask one short question naming the two candidates from
-  `muiogo-ai status`, e.g. *"the CLEWs energy model `Philippines_v12_…` or the
+  `muiogo-ai status`, e.g. *"the CLEWs energy model `Philippines_v36` or the
   macro model `OG-PHL`?"*
 
 ### OG work in this installation

@@ -115,7 +115,7 @@ To bring in a MUIO case archive — your own country model, a colleague's, or on
 from a CLEWs country repository:
 
 ```bash
-muiogo-ai import --zip Philippines_v12.zip
+muiogo-ai import --zip Philippines_v36.zip
 ```
 
 The archive must hold **one top-level case folder containing `genData.json`**.
