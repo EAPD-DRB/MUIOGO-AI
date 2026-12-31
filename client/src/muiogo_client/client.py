@@ -50,8 +50,10 @@ class MuiogoClient:
             raise self._explain(r, path)
         return r
 
-    def _post_json(self, path, payload):
-        r = self._http.post(f"{self.base_url}{path}", json=payload, timeout=self.timeout)
+    def _post_json(self, path, payload, wait=False):
+        """`wait`: the answer comes when a solve ends, however long that takes."""
+        r = self._http.post(f"{self.base_url}{path}", json=payload,
+                            timeout=(self.timeout, None) if wait else self.timeout)
         if not r.ok:
             raise self._explain(r, path)
         body = r.json()
@@ -104,7 +106,7 @@ class MuiogoClient:
         """
         if generate:
             self.generate_datafile(case, run)
-        body = self._post_json("/run", {"casename": case, "caserunname": run, "solver": solver})
+        body = self._post_json("/run", {"casename": case, "caserunname": run, "solver": solver}, wait=True)
         status = (body or {}).get("status_code")
         if status != "success":
             detail = (body.get("timer") or "").strip() or f"solver status: {status}"
@@ -121,7 +123,7 @@ class MuiogoClient:
 
     def batch_run(self, case, runs):
         """Generate + solve several runs in one request. Server-side solver is CBC."""
-        return self._post_json("/batchRun", {"modelname": case, "cases": list(runs)})
+        return self._post_json("/batchRun", {"modelname": case, "cases": list(runs)}, wait=True)
 
     def server_log(self):
         """MUIOGO's process-wide runtime log.

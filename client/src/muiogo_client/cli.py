@@ -1,9 +1,8 @@
-"""`muiogo` CLI — thin commands over MuiogoClient/MuiogoServer.
+"""Run MUIOGO and the country models from the command line.
 
 Orientation (works with no server running):
   muiogo status                                      where everything is installed
   muiogo adopt --scan | --auto                       record your own checkouts
-  (an installed muiogoai is its own app — drive it with `muiogo-ai`, not `muiogo`)
 
 Models and scenarios:
   muiogo cases                                       list cases
@@ -24,7 +23,12 @@ Bringing models in and out:
   muiogo import --xls BOOK.xlsx --case NAME          load an Excel workbook
   muiogo export --case NAME [--out DIR]              download a shareable .zip
   muiogo validate --case NAME --run RUN              check inputs before solving
-  muiogo og catalog | installed | install --key KEY  OG country models
+  muiogo og catalog | installed | install --key KEY  economy (OG) country models
+  muiogo clews catalog | inspect | install           energy (CLEWs) country models
+
+The energy and the economy model together (muiogo link --help):
+  muiogo link   preflight | connect | simulate        check a pair, join it, run a scenario in both
+  muiogo link   scenarios | results NAME              what was run, and its figures and tables
 
 Results and analysis:
   muiogo results --case NAME --run RUN [--out DIR]   list result CSVs, or download all
@@ -39,11 +43,14 @@ import argparse
 from pathlib import Path
 import json
 import os
+import re
 import sys
 
 from muiogo_client import workspace
 from muiogo_client.client import DEFAULT_URL, MuiogoClient, MuiogoError
 from muiogo_client.server import MuiogoServer, ServerError
+
+ME = workspace.command_name()            # what the user types: muiogo-ai, muiogo-live or muiogo
 
 
 def _answers(url):
@@ -130,7 +137,7 @@ def _warn_other_world(args):
         if _answers(url):
             print(f"note: nothing is listening on {mine} for this setup, but "
                   f"{other.describe()} IS running on {url}.\n"
-                  f"      Start this one with `muiogo serve`, or target the other "
+                  f"      Start this one with `{ME} serve`, or target the other "
                   f"explicitly with --url {url}.", file=sys.stderr)
             return
 
@@ -231,7 +238,7 @@ def cmd_status(args):
     except Exception:
         cases = None
         server_up = False
-        print("server        not running   (start it: muiogo serve)")
+        print(f"server        not running   (start it: {ME} serve)")
 
     if cases is None:
         from pathlib import Path
@@ -469,7 +476,7 @@ def cmd_new_run(args):
     print(body.get("message", body))
     if body.get("status_code") == "exist":
         return 1
-    print(f"Now solve it:  muiogo run --case \"{args.case}\" --run {args.run}")
+    print(f"Now solve it:  {ME} run --case \"{args.case}\" --run {args.run}")
     return 0
 
 
@@ -527,7 +534,7 @@ def cmd_verify(args):
     stored = provenance.read(ds, args.case, args.run)
     if stored is None:
         print(f"No provenance record for {args.case!r}/{args.run!r}. "
-              f"Solve it once with `muiogo run` to create one.", file=sys.stderr)
+              f"Solve it once with `{ME} run` to create one.", file=sys.stderr)
         return 1
 
     print(f"recorded {stored['recorded']}  objective={stored['objective']}  "
@@ -600,7 +607,7 @@ def cmd_log(args):
     text = client.run_output(args.case, args.run, _data_storage(args))
     if not text:
         print(f"No solver output for run {args.run!r} — it has never produced results.\n"
-              f"For the server's own log: muiogo log --server --case X --run Y")
+              f"For the server's own log: {ME} log --server --case X --run Y")
         return 1
     print(text)
     return 0
@@ -694,7 +701,7 @@ def cmd_validate(args):
         if "Data file is not created" in str(exc):
             print("This run has no generated data file yet — validation checks the")
             print("generated input, so there is nothing to validate until one exists.")
-            print(f'Generate and solve in one step:  muiogo run --case "{args.case}" --run {args.run}')
+            print(f'Generate and solve in one step:  {ME} run --case "{args.case}" --run {args.run}')
             return 1
         raise
     raw = body.get("msg") or body.get("message") or "" if isinstance(body, dict) else str(body)
@@ -780,9 +787,9 @@ def cmd_og(args):
                 print(f"  {state}: {status.get('progress_label','')}")
                 return 0 if state == "installed" else 1
             time.sleep(5)
-        print("  still running — check with: muiogo og installed", file=sys.stderr)
+        print(f"  still running — check with: {ME} og installed", file=sys.stderr)
         return 1
-    print("Poll it with:  muiogo og installed")
+    print(f"Poll it with:  {ME} og installed")
     return 0
 
 
@@ -843,7 +850,7 @@ def cmd_clews(args):
                 print(f"  {status['error']}", file=sys.stderr)
             return 0 if state == "installed" else 1
         time.sleep(2)
-    print("  still running — check with: muiogo clews installed", file=sys.stderr)
+    print(f"  still running — check with: {ME} clews installed", file=sys.stderr)
     return 1
 
 
@@ -892,7 +899,7 @@ def cmd_serve(args):
         pid = server.start_detached(log_path=args.log)
         print(f"MUIOGO serving headless on {server.url} (pid {pid})")
         print(f"  log:  {args.log or server.pidfile().with_suffix('.log')}")
-        print(f"  stop: muiogo stop")
+        print(f"  stop: {ME} stop")
         return 0
     server.start()
     print(f"MUIOGO serving headless on {server.url} — Ctrl+C to stop.")
@@ -905,7 +912,7 @@ def cmd_serve(args):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog=workspace.command_name(), description=__doc__,
+        prog=ME, description=re.sub(r"^  muiogo(?= )", f"  {ME}", __doc__, flags=re.M),
         formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default=None,
                         help=f"server URL (default: the workspace's, else {DEFAULT_URL})")
@@ -1004,7 +1011,7 @@ def main(argv=None):
     p = sub.add_parser("compare", help="compare runs on a result variable, and chart it")
     p.add_argument("--case", required=True)
     p.add_argument("--runs", required=True, help="run names, comma-separated")
-    p.add_argument("--var", required=True, help="result variable (see: muiogo variables)")
+    p.add_argument("--var", required=True, help=f"result variable (see: {ME} variables)")
     p.add_argument("--filter", action="append", metavar="COL=VALUE",
                    help="restrict rows, e.g. e=CO2 (repeatable)")
     p.add_argument("--by", help="break down by a dimension (t, f, e, ...) instead of totalling")
@@ -1091,7 +1098,7 @@ def main(argv=None):
         if "Connect" in name or "Timeout" in name:
             url = _resolve_url(args)
             print(f"error: no MUIOGO server is answering at {url}.\n"
-                  f"       Start it with `muiogo serve`, or check `muiogo status`.",
+                  f"       Start it with `{ME} serve`, or check `{ME} status`.",
                   file=sys.stderr)
             return 1
         raise
