@@ -9,8 +9,7 @@ The link (`oglink`) is part of MUIOGO: it lives in `<workspace>/MUIOGO/oglink` a
 MUIOGO's own Python, exactly as MUIOGO's app runs it, so the app and the assistant use one copy.
 It is deliberately ogcore-free: it never imports the macro model, it **subprocesses the OG
 model's own interpreter**. So two environments are in play and must stay separate: MUIOGO's
-(which runs the link) and each OG country model's. The link is developed in ogclews-link and
-released into MUIOGO; `MUIOGO/oglink/SYNCED_FROM` names the release.
+(which runs the link) and each OG country model's. A change to the link is a pull request in MUIOGO.
 
 ## Which world
 
