@@ -1,7 +1,7 @@
 """Start and stop a headless MUIOGO server.
 
 MUIOGO's own start.sh force-opens a browser; running `<root>/.venv/bin/python
-API/app.py` directly does not (verified against 3db8b816). This wraps exactly
+API/app.py` directly does not. This wraps exactly
 that, plus a readiness poll on /getSession.
 """
 import os

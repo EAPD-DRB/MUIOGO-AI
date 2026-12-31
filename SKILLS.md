@@ -22,9 +22,9 @@ Describe the job in plain language and your assistant picks the matching skill:
 To name one explicitly, use `/skill-name` in Claude Code or `$skill-name` in
 Codex.
 
-**[docs/USING_THE_SKILLS.md](docs/USING_THE_SKILLS.md) has three worked
+**[docs/USING_THE_SKILLS.md](docs/USING_THE_SKILLS.md) has worked
 examples** — asking questions about a run you already have, reviewing a model's
-structure, and running a scenario — with the exact prompts and the real numbers
+structure, running scenarios, and running the energy and economy models together — with the exact prompts and the real numbers
 to expect from the demo model.
 
 ## To use them everywhere else
@@ -135,7 +135,7 @@ renaming or editing a skill, refresh and check them:
   python scripts/model_tools_skills.py --check
   ```
 - **This repository** holds the skills that drive its own tools: the `muiogo-*`
-  skills (the `muiogo` command line) and `og-clews-linked-run` (the OG-CLEWS link
+  skills (the `muiogo-ai` command) and `og-clews-linked-run` (the OG-CLEWS link
   inside an installation), and the installation rules, `WORLD_DISCIPLINE.md`.
 
 Skills that no longer ship (`og-run-preflight`, `calibration-provenance`,
@@ -147,12 +147,6 @@ copy that differs, and any retired skill it finds, is moved to a dated folder in
 **Approval gates** bind every skill in this repository; they are in `AGENTS.md`, which both
 Claude Code and Codex read at the start of every session here.
 
-The planned `muiogo-interpret`, `muiogo-visualize`, and `muiogo-brief` ship
-together as `muiogo-analyze`; the planned tutors ship as `muiogo-explain`.
-See [docs/SCOPE.md](docs/SCOPE.md).
-
-Skills here talk to MUIOGO over its HTTP API only — through the `muiogo`
-command line — never by importing its backend code. Each model family runs from
-its own environment: MUIOGO from its own venv, each OG country model from its
-own, and the link from its own (it never imports `ogcore`; it subprocesses the
-model's own interpreter).
+Skills here talk to MUIOGO through its web addresses only, with the `muiogo-ai`
+command, never by importing its code. How the parts fit together:
+[docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).

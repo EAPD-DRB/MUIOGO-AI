@@ -1,10 +1,8 @@
 {
     "_readme": [
-        "CLEWs country catalog — the CLEWs mirror of the OG universal installer's repos.json.",
-        "Each entry names a repo that ships portable MUIO cases; per-country details live in",
-        "countries/<ISO3>.json (overlay manifests, hosted here until the clews-country.json",
-        "spec migrates into the country repos themselves — see clews/README.md).",
-        "iso3 is the join key for matching a CLEWs country to its OG model (og-<iso3>)."
+        "Repositories that publish CLEWs cases, read by scripts/install.py. The case it installs for a",
+        "country is in countries/<ISO3>.json. iso3 joins a CLEWs country to its OG model (og-<iso3>).",
+        "See clews/README.md."
     ],
     "schema_version": 1,
     "repos": [

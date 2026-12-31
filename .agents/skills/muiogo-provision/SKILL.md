@@ -69,9 +69,10 @@ let the user decide before starting.
 
 Two things to say afterwards, because they bite later:
 
-- A freshly installed country model is a **single-industry** calibration. Coupled
-  OG-CLEWS energy work needs multi-industry — see `og-clews-linked-run` for how
-  that surfaces, and `og-run` for building it.
+- Running it together with a CLEWs case needs a calibration with several
+  industries, electricity among them. Some countries ship one (the Philippines
+  and Ethiopia do), others do not: `muiogo-ai link models` says which. See
+  `og-clews-linked-run`, and `og-multi-industry-calibration` for building one.
 - Installing the model is not calibrating it. `og-country-calibration` is the
   playbook for making it defensible for a country.
 
@@ -80,34 +81,30 @@ installs from a git URL.
 
 ### Updating an installed model
 
-On a MUIOGO that has the OG-Core page, "Check for updates" (the refresh icon on
-the card, or `refreshCalibration` with `check_only: true`) only reports. It cannot
-apply the update: every model the installer set up is registered from a local
-folder, and MUIOGO refuses to pull over local folders. The card says "update the
-local folder to get this version" and nothing more, so users get stuck here.
+Two ways, with the same result: the newest version of the model, its Python brought
+up to date, and MUIOGO's list corrected.
 
-The supported way is the installer's update mode, run with the server stopped,
-from the `MUIOGO-AI` checkout that installed this world (the one-line installer puts it
-at `~/MUIOGO-AI`). Copy this and work through it:
+- **One model, in the browser**: MUIOGO's OG-Core page, the refresh icon on the
+  model's card ("Check for updates"), then **Update**.
+- **All of them, from the terminal**: the installer's update mode, with the server
+  stopped, from the `MUIOGO-AI` checkout that installed this world (the one-line
+  installer puts it at `~/MUIOGO-AI`):
 
 ```
 - [ ] muiogo-ai stop
 - [ ] ./scripts/install.sh --update   (on Windows: powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --update)
 - [ ] Read its report for every model: the version it moved from and to, or why
-      it skipped one (uncommitted changes, or no tracking branch: someone's
-      development copy). If it skipped a model the user expected updated, stop
-      and report that; do not force it.
+      it skipped one.
 - [ ] muiogo-ai serve --detach, then confirm with muiogo-ai og installed.
 ```
 
-It fast-forwards each installed model, re-syncs its venv with the same flags
-MUIOGO's installer uses (`uv sync --extra dev`), and re-registers it so the
-registry's commit hash is current. Tell the user what changed.
+Both leave a model alone when its folder has local changes or is on a branch that
+follows no remote one: that is someone's development copy. Report it, and do not
+force it. Do not update by hand with `git pull` and `uv sync`: that removes the
+development tools and leaves the wrong version in MUIOGO's list.
 
-Do not tell users to `git pull` and `uv sync` by hand: a plain `uv sync` strips
-the dev tools, and "Check again" afterwards leaves the registry's commit hash
-stale (see `docs/API_ENDPOINTS.md`). This is an installer job until MUIOGO
-offers the Update button for installer-managed models.
+An update can change results. Say so, and solve a baseline again before comparing
+it with a new reform.
 
 ## Importing a CLEWs case
 

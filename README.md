@@ -1,9 +1,9 @@
 # MUIOGO-AI
 
-Run [MUIOGO](https://github.com/EAPD-DRB/MUIOGO) — the UN DESA modelling
-interface for CLEWs and OG-Core — without the GUI, driven by AI skills:
-install it, run scenarios, couple it with OG country models, and get
-analytical outputs on demand.
+Run energy, land, water and economy models of a country, one at a time or together, by asking an AI
+assistant or by typing short commands. MUIOGO-AI installs [MUIOGO](https://github.com/EAPD-DRB/MUIOGO)
+(the UN DESA modelling app for CLEWs and OG-Core), the country models, and the link that joins the two,
+and it gives the assistant the skills to use them.
 
 Works on macOS, Linux and Windows.
 
@@ -40,8 +40,8 @@ For other countries, add them at the end. Windows:
 `& ([scriptblock]::Create((irm https://raw.githubusercontent.com/EAPD-DRB/MUIOGO-AI/main/scripts/get.ps1))) --country PHL,ETH`;
 macOS or Linux: `curl -fsSL .../get.sh | sh -s -- --country PHL,ETH`.
 
-Pasting the same line again later updates MUIOGO-AI and checks the installation: finished parts
-are skipped, missing or broken ones fixed.
+Pasting the same line again later updates MUIOGO-AI and MUIOGO and checks the installation: finished
+parts are skipped, missing or broken ones fixed.
 
 ### If the one line does not work: the same thing by hand
 
@@ -120,66 +120,116 @@ affected by, MUIOGO or OG model checkouts you keep for your own work.
 At the end it offers to install the modelling skills for use outside this repository. You can
 say no and do it later (see below).
 
-## The AI skills
+## Use it
 
-The skills teach an AI assistant how to build, calibrate, run, and review these
-models. **Inside this repository there is nothing to install** — open it in
-Claude Code or Codex (`cd MUIOGO-AI`, then `claude` or `codex`) and the skills
-are already active. Ask for what you want in plain language, for example
-*"assess the calibration of this CLEWs model"* or *"run the preflight checks
-before I start this solve"*.
+Open the `MUIOGO-AI` folder in Claude Code or Codex (`cd ~/MUIOGO-AI`, then `claude` or `codex`) and say
+what you want in plain language. The skills are already active there:
 
-New to this? [docs/USING_THE_SKILLS.md](docs/USING_THE_SKILLS.md) walks through
-three worked examples with the exact prompts to type.
+> Can the Philippine energy and economy models run together?
 
-To use them in your own model repositories too:
+> What does the coal phase-out do to GDP and to what households pay? Show me the results.
+
+> Assess the calibration of this CLEWs model.
+
+[docs/USING_THE_SKILLS.md](docs/USING_THE_SKILLS.md) has worked examples with the exact prompts, and
+[SKILLS.md](SKILLS.md) lists every skill. To use the skills in your other projects too, run
+`./scripts/install-skills.sh` (Windows: `powershell -ExecutionPolicy Bypass -File .\scripts\install-skills.ps1`)
+and restart your assistant.
+
+The assistant uses the `muiogo-ai` command, and so can you. It works from any folder:
 
 ```bash
-./scripts/install-skills.sh
+muiogo-ai status
 ```
 
-(Windows: `powershell -ExecutionPolicy Bypass -File .\scripts\install-skills.ps1`.)
+`muiogo-ai --help` lists everything it can do.
 
-It asks which assistant you use (Claude Code, Codex, both, or a folder you
-name) and copies the skills there; restart your assistant afterwards.
+## Run the energy and economy models together
 
-See [SKILLS.md](SKILLS.md) for the full list and what each one does.
+This follows a policy through both models: what the plan does to the economy, and what the changed
+economy does to the plan, until the two agree. The example is the Philippine coal phase-out.
 
-## Start MUIOGO
+1. **Start MUIOGO and solve the energy model**, without the policy and with it:
+
+   ```bash
+   muiogo-ai serve --detach
+   ```
+
+   ```bash
+   muiogo-ai batch --case Philippines_v36 --runs BASE_V36_POWER_GAS_HISTORY,COAL_PHASEOUT_V36_POWER_GAS_HISTORY
+   ```
+
+2. **Solve the economy model** with several industries, on MUIOGO's OG-Core page or with the model's own
+   example (on Windows, `.venv\Scripts\python.exe`):
+
+   ```bash
+   cd ~/muiogoai/og-models/OG-PHL
+   ```
+
+   ```bash
+   .venv/bin/python examples/run_og_phl_multi_industry.py
+   ```
+
+3. **Check that the two can run together.** This takes seconds and solves nothing. It writes a page that
+   shows what works, what does not, and what to do next:
+
+   ```bash
+   muiogo-ai link preflight --case Philippines_v36 --base BASE_V36_POWER_GAS_HISTORY --policy COAL_PHASEOUT_V36_POWER_GAS_HISTORY
+   ```
+
+4. **Connect them**, once for a country. This makes a copy of the energy case that fits the economy model;
+   your own case does not change:
+
+   ```bash
+   muiogo-ai link connect --case Philippines_v36 --base BASE_V36_POWER_GAS_HISTORY --policies COAL_PHASEOUT_V36_POWER_GAS_HISTORY
+   ```
+
+5. **Run the policy in both.** Add `--dry-run` to first see what the plan changes and costs:
+
+   ```bash
+   muiogo-ai link simulate --case Philippines_v36_linked --clews COAL_PHASEOUT_V36_POWER_GAS_HISTORY_LINKED
+   ```
+
+6. **See the results**: figures and tables of one scenario, or several side by side:
+
+   ```bash
+   muiogo-ai link results COAL_PHASEOUT_V36_POWER_GAS_HISTORY
+   ```
+
+   ```bash
+   muiogo-ai link scenarios
+   ```
+
+Coupling needs an economy model in which electricity is its own industry. `muiogo-ai link models` says
+which of yours have one. What the link does, and its limits, is in `oglink/README.md` in the MUIOGO folder.
+
+## Open MUIOGO in the browser
 
 ```bash
 muiogo-ai serve --detach
 ```
 
-Leave that window open. For the web interface, open
-[http://127.0.0.1:5102](http://127.0.0.1:5102) in your browser. Press
-Ctrl+C in the terminal to stop.
-
-## Update a country model
-
-Country models (OG-PHL and the others) keep improving upstream. To see whether
-a newer version exists, open MUIOGO's **OG-Core** page and click the refresh
-icon on the model's card ("Check for updates"). If it says a newer version is
-available, stop MUIOGO and run the installer in update mode from the
-`MUIOGO-AI` folder:
+Then open [http://127.0.0.1:5102](http://127.0.0.1:5102). It keeps running after you close the terminal.
+To stop it:
 
 ```bash
 muiogo-ai stop
 ```
 
+## Update
+
+**MUIOGO-AI and MUIOGO:** stop MUIOGO, then paste the install line again.
+
+**A country's economy model:** on MUIOGO's **OG-Core** page, click the refresh icon on the model's card
+("Check for updates"), then **Update** if there is a newer version. To update all of them at once, stop
+MUIOGO and run this from the `MUIOGO-AI` folder:
+
 ```bash
 ./scripts/install.sh --update
 ```
 
-(Windows: `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --update`.)
-
-It pulls the latest version of every model installed here, rebuilds each one's
-environment (a few minutes per model), and refreshes MUIOGO's registry. Models
-with local changes are left alone and reported. Then start MUIOGO again.
-
-The card's own "Update" button is not offered for these models yet: MUIOGO will
-not pull over a folder it did not clone itself, to protect people's development
-copies. The installer knows these folders are its own, so it can.
+(Windows: `powershell -ExecutionPolicy Bypass -File .\scripts\install.ps1 --update`.) Models with local
+changes are left alone and reported.
 
 ## If something goes wrong
 
@@ -199,8 +249,11 @@ copies. The installer knows these folders are its own, so it can.
   ```bash
   mv MUIOGO-AI MUIOGO-AI.old
   ```
-- **"port … is already in use"** — add `--port 5103` to the command. (The installed runtime uses 5102; 5002 is left for a MUIOGO you run yourself.)
-- **A message about conda** — run `conda deactivate` and try again.
+- **"port … is already in use"** during an installation — if MUIOGO is running, stop it first with
+  `muiogo-ai stop`. If another program uses the port, add `--port 5112` to the command.
+- **"no MUIOGO server is answering"** — start it: `muiogo-ai serve --detach`.
+- **"command not found: muiogo-ai"** — open a new terminal. If it is still not found, use its full path:
+  `~/.local/bin/muiogo-ai`.
 - Still stuck? The installer writes logs into the install directory
   (`~/muiogoai` unless you chose another) — share the newest `.log` file when
   asking for help.
@@ -218,33 +271,28 @@ then delete it yourself when you are sure. Your own model checkouts, the
 shared registry, and any `muiogo` command you installed yourself are never
 touched.
 
-## Manual installation
+## Install each part yourself
 
-The installer above just runs each project's own installer for you. To do it
-by hand instead:
+The installer runs each project's own installer. To do it by hand instead:
 
-1. **MUIOGO** — follow the install instructions in the
+1. **MUIOGO**, with the OG-CLEWS link in its `oglink/` folder: follow the
    [MUIOGO README](https://github.com/EAPD-DRB/MUIOGO#installation).
-2. **An OG country model** — use the OG-Core universal installer:
+2. **An economy model**: on MUIOGO's OG-Core page, or with OG-Core's installer:
 
    ```bash
    curl -fsSL https://raw.githubusercontent.com/PSLmodels/OG-Core/master/scripts/install.sh -o og-install.sh
    bash og-install.sh --repo og-phl --dest ~/.muiogo/og-models --yes
    ```
 
-3. **The OG-CLEWS link** — nothing to install: it comes with MUIOGO, in its `oglink/` folder,
-   and runs with MUIOGO's Python (see `oglink/README.md` there).
+3. **An energy model**: on MUIOGO's page for installing CLEWs countries (Home, then the download button).
 
 ## For contributors
 
-- Layout: `docs/` (scope and design), `.agents/skills/` (the skills;
-  `.claude/skills/` holds an identical copy of each), [SKILLS.md](SKILLS.md) (the
-  catalogue), `client/` (Python client + `muiogo` CLI), `clews/` (country
-  catalog), `experiments/` (studies).
-- Start with [docs/SCOPE.md](docs/SCOPE.md); install details are in
-  [docs/INSTALL_DESIGN.md](docs/INSTALL_DESIGN.md).
-- One hard rule: talk to MUIOGO over HTTP only — never import its backend
-  code. Process is light: push to `main`, branch when you want review.
+- `.agents/skills/` has the skills (`.claude/skills/` holds an identical copy), `client/` the `muiogo-ai`
+  command, `scripts/` the installer, `clews/` the list of countries with an energy model, `docs/` the
+  notes, `experiments/` the studies.
+- [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md) says how the parts and the installer fit together.
+- One hard rule: talk to MUIOGO through its web addresses only, never import its code.
 
 ## License
 

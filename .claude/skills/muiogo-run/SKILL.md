@@ -73,9 +73,8 @@ finishes, so do not fire runs in parallel yourself; for several runs use
 ## Solvers
 
 Use **CBC**, the default. It preprocesses the model input, builds the LP, and
-solves. `--solver glpk` is broken in MUIOGO itself (it skips preprocessing and
-fails on `MODEperTECHNOLOGY`) — tracked as MUIOGO issue #468. If a user asks for
-GLPK, say it is a known upstream defect and use CBC.
+solves. `--solver glpk` does not work in MUIOGO itself (it skips preprocessing and
+stops with `no value for MODE...`). If a user asks for GLPK, say so and use CBC.
 
 Solve time scales with the model. The demo case takes about a second; a real
 country case with many technologies, timeslices, and years can take minutes to
@@ -136,7 +135,7 @@ Common causes and what they mean:
 
 | Signal | Cause |
 |---|---|
-| `no value for MODEperTECHNOLOGY[...]` | GLPK path — switch to CBC (see above) |
+| `no value for MODE...[...]` | GLPK path — switch to CBC (see above) |
 | `Infeasible` / `problem is infeasible` | the model cannot meet demand under its constraints — a data problem, not a solver problem |
 | `Unbounded` | a missing cost or capacity limit lets something grow freely |
 | solver binary not found | GLPK/CBC not installed; `muiogo-ai status` shows solver availability |

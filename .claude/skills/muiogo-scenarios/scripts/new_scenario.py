@@ -22,8 +22,6 @@ multiplier to one parameter in one file at the same time:
 
     --set RYE.json:EP:EMI_6ku9o:x4        multiply that row's yearly values by 4
     --set RYC.json:SAD:COM_abc:x1.15      15% higher demand
-
-Verified against MUIOGO 3db8b816.
 """
 import argparse
 import glob

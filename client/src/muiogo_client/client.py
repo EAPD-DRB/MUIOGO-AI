@@ -1,8 +1,7 @@
 """HTTP client for the MUIOGO Flask API.
 
-Mechanical only: request shapes, session cookie, file downloads. Every method
-mirrors an endpoint observed working against MUIOGO @ 3db8b816 (see
-docs/API_ENDPOINTS.md). No analysis, no judgment.
+Mechanical only: request shapes, session cookie, file downloads. What each
+address expects and returns is in docs/API_ENDPOINTS.md. No analysis, no judgment.
 
 Session model: MUIOGO keeps the selected case in a server-side Flask session
 ('osycase') keyed by cookie. List/run/generate endpoints take the case name
@@ -151,8 +150,7 @@ class MuiogoClient:
     # A case defines named SCENARIOS (parameter overlays, in genData.json's
     # 'osy-scenarios'). A RUN ("case run") is a named combination that activates
     # a subset of them; the set lives in view/resData.json. Solving a run merges
-    # the active overlays onto the base scenario. Verified against MUIOGO
-    # 3db8b816 on the CLEWs Demo case.
+    # the active overlays onto the base scenario.
 
     def describe_case(self, case):
         """Free-text description of a case."""
