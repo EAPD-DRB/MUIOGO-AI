@@ -746,17 +746,6 @@ def update_model(key, model_dir, dest):
         record(f"update-{key}", "FAIL", "uv sync")
 
 
-def link_release(link_dir):
-    """The ogclews-link commit MUIOGO's linker was released from (its SYNCED_FROM record), or None."""
-    try:
-        for line in (link_dir / "SYNCED_FROM").read_text(encoding="utf-8").splitlines():
-            if line.startswith("commit "):
-                return line.split()[1]
-    except OSError:
-        pass
-    return None
-
-
 def step_link(args, dest, muiogo_dir, models):
     """The OG-CLEWS link is part of MUIOGO (its oglink/ folder) and runs with MUIOGO's own Python,
     as MUIOGO's app runs it: one copy of the link for the app and the assistant. It reads the OG
@@ -776,8 +765,7 @@ def step_link(args, dest, muiogo_dir, models):
     r = c.run([py, "-c", "import numpy, pandas, scipy, openpyxl"], check=False, capture=True)
     if r.returncode:
         die(f"MUIOGO's environment lacks what the link needs:\n{(r.stderr or r.stdout).strip()[-600:]}")
-    release = link_release(link_dir)
-    c.ok(f"MUIOGO's link is there (released from ogclews-link {release[:8] if release else 'unknown'})")
+    c.ok("MUIOGO's link is there")
     old = dest / "ogclews-link"
     if old.is_dir():
         c.note(f"{c.short(old)} is a separate copy of the link from an older installer; it is no longer "
@@ -974,7 +962,7 @@ def write_manifest(dest, og_home, muiogo_dir, runtime, link_dir, models, clews_c
         "muiogo_ai": {"path": str(runtime), "ref": c.git_ref(runtime),
                       "client_python": str(c.venv_python_path(runtime / "client"))},
         "ogclews_link": {"path": str(link_dir) if link_dir else None,
-                         "ref": link_release(link_dir) if link_dir else None,
+                         "ref": c.git_ref(muiogo_dir) if link_dir else None,
                          "python": str(c.venv_python_path(muiogo_dir)) if link_dir else None,
                          "source": "MUIOGO" if link_dir else None},
         "og_models": og,
