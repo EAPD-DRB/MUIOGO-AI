@@ -168,7 +168,7 @@ economy reacted. When interpreting:
   `results.html` says how much of the change that rule makes. A small part: later years stand. A large part: they mostly show how the
   debt is paid, so lead with the last year before the rule, which every figure gives.
 - **Say which connection produced the effect.** `--each-channel` measures it. The meaning of each is in the link's
-  `docs/connections.md`.
+  `docs/the-nine-connections.md`, with a picture of each to show the user.
 - **A connection that did nothing is named.** "Adds nothing in this scenario" is right for the carbon price when the
   plan has none. For another one, find out why before you report.
 - **Know the limits** in `docs/connections.md`, "Known limits": homes react strongly to prices and firms do not.
