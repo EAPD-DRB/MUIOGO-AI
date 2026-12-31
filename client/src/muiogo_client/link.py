@@ -1,7 +1,12 @@
 """`muiogo-ai link`: run the OG-CLEWS link by naming things, never by typing paths.
 
     muiogo-ai link baselines                      solved OG baselines this installation can couple to
-    muiogo-ai link run coupled --case <case> --base <run> --reform <run>
+    muiogo-ai link preflight --case <case> --base <run> --policy <run>     can the two models run together
+    muiogo-ai link connect --case <case> --base <run> --policies <run>     once for a country
+    muiogo-ai link simulate --case <case>_linked --clews <policy>          every scenario
+    muiogo-ai link scenarios                      the scenarios that were run, side by side
+    muiogo-ai link results "<name>"               the figures and tables of one
+    muiogo-ai link run coupled --case <case> --base <run> --reform <run>   one pass, nothing goes back
 
 Everything is found from this installation's manifest: the link (MUIOGO's oglink, run with
 MUIOGO's Python, as MUIOGO's app runs it), the two solved
@@ -11,6 +16,7 @@ multi-industry one: the country's official example output, or a MUIOGO OG run). 
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import subprocess
@@ -234,8 +240,56 @@ def cmd_passthrough(args, world):
     return subprocess.call([*_link_command(world), *sub], cwd=str(link), env=env)
 
 
+def _official_baseline(world, model):
+    """The solved baseline to use when none is named: the country's official one, never a scenario's."""
+    found = [f for f in find_baselines(world, model) if not f.get("scenario") and f["industries"] != 1]
+    return found[0]["path"] if found else None
+
+
+def _value(rest, option):
+    """What was typed for an option, as `--case X` or `--case=X`."""
+    return next((b for a, b in itertools.pairwise(rest) if a == option), next((a.split("=", 1)[1] for a in rest if a.startswith(option + "=")), None))
+
+
+def _is_linked(world, case):
+    return bool(case) and (Path(world.data_storage) / case / "oglink" / "linked.json").is_file()
+
+
+def cmd_two_models(args, world):
+    """`link preflight | connect | simulate | scenarios | results`: the link's own commands, with what this installation knows filled in. Everything
+    typed after the command goes to the link unchanged and wins over what is filled in; `--help` shows the link's own help."""
+    link, name, rest = _link_dir(world), args.link_command, list(args.rest)
+    typed = {a.split("=", 1)[0] for a in rest if a.startswith("--")}
+    more, wants_help = {}, bool(typed & {"--help"}) or "-h" in rest
+    if not wants_help:
+        more["--datastorage"] = world.data_storage
+        more["--out"] = Path(world.data["workspace"]) / "link-runs" / {"simulate": "scenarios", "results": "scenarios"}.get(name, name)
+        if name in ("preflight", "connect"):    # the others read both from the linked case
+            model = pick_model(world, _value(rest, "--country"))
+            more["--country"] = model["key"]
+            if "--og-baseline" not in typed and not (name == "preflight" and _is_linked(world, _value(rest, "--case"))):   # the link knows the one it was linked to
+                baseline = _official_baseline(world, model)
+                if baseline:
+                    more["--og-baseline"] = baseline
+                elif name == "connect":
+                    mine = "".join(f"\n  --og-baseline {f['path']}" for f in find_baselines(world, model) if f["industries"] != 1)
+                    raise LinkError(f"no solved official baseline with several industries for {model['key']} yet. "
+                                    + (f"To use one of your own runs, add one of these:{mine}" if mine else
+                                       "Solve the country's multi-industry example first (the og-run skill)"))
+    filled = [x for k, v in more.items() if k not in typed for x in (k, str(v))]
+    if filled:
+        print("filled in: " + " ".join(filled), file=sys.stderr, flush=True)
+    env = dict(os.environ)
+    if world.og_state_dir:
+        env["MUIOGO_OG_DATA_DIR"] = str(world.og_state_dir)     # this installation's models, only
+    env["OGLINK_MUIOGO_URL"] = world.url                        # the server that solves CLEWS
+    env["OGLINK_COMMAND"] = f"{workspace.command_name()} link"  # what the link's messages tell people to type
+    return subprocess.call([*_link_command(world), name, *rest, *filled], cwd=str(link), env=env)
+
+
 def add_parser(sub):
-    p = sub.add_parser("link", help="the OG-CLEWS link by name: link models | list | channels | baselines | run")
+    p = sub.add_parser("link", help="the OG-CLEWS link by name: link models | list | channels | baselines | "
+                                    "preflight | connect | simulate | scenarios | results | run")
     lsub = p.add_subparsers(dest="link_command", required=True)
     for name, text in (("models", "the OG models the link can use, and whether each can couple on energy"),
                        ("list", "the link's named experiments"),
@@ -244,6 +298,15 @@ def add_parser(sub):
     q = lsub.add_parser("baselines", help="solved OG baselines this installation can couple to")
     q.add_argument("--country", help="OG model (og-phl or PHL); default: the only one installed")
     q.set_defaults(func=_entry(cmd_baselines))
+    for name, text in (("preflight", "can this CLEWs case and this OG model run together, and what to do first (solves nothing)"),
+                       ("connect", "once for a country: a copy of the CLEWs case that fits the OG baseline"),
+                       ("simulate", "one scenario in both models, repeated until they agree"),
+                       ("scenarios", "the scenarios that were run: a list, and a page that compares them"),
+                       ("results", "the figures and tables of one scenario, by its name")):
+        # "+" as the prefix: every option belongs to the link, this client does not read them
+        q = lsub.add_parser(name, help=text, prefix_chars="+", add_help=False)
+        q.add_argument("rest", nargs="*")
+        q.set_defaults(func=_entry(cmd_two_models))
     q = lsub.add_parser("run", help="run a link experiment on two solved CLEWs runs")
     q.add_argument("experiment", help="e.g. coupled, health, energy_price (see the link's `list`)")
     q.add_argument("--case", required=True, help="the CLEWs case")

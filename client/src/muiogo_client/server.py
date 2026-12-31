@@ -56,8 +56,10 @@ class MuiogoServer:
             # No record for this checkout: say nothing rather than inject a
             # guess. MUIOGO then reads its own .env, which is the right answer.
             return {}
+        # The last one: MUIOGO's link page and `muiogo-ai link` show the same scenarios.
         return {"MUIOGO_OG_MODELS_DIR": str(world.og_models_dir),
-                "MUIOGO_OG_DATA_DIR": str(world.og_state_dir)}
+                "MUIOGO_OG_DATA_DIR": str(world.og_state_dir),
+                "MUIOGO_OGLINK_RUNS_DIR": str(Path(world.data["workspace"]) / "link-runs")}
 
     def start(self, wait_seconds=30):
         """Spawn the server headless and wait until it answers."""

@@ -80,6 +80,16 @@ def servers_dir():
     return state_root() / "servers"
 
 
+def command_name():
+    """What the user types: the launcher that pins an installation, or the bare command."""
+    try:
+        path = pinned_world_file()
+        kind = describe_kind(json.loads(path.read_text(encoding="utf-8")))[0] if path else None
+    except (WorkspaceError, OSError, ValueError):
+        kind = None                         # the command itself says what is wrong with the file
+    return {None: "muiogo", "installed": "muiogo-ai"}.get(kind, "muiogo-live")
+
+
 def pinned_world_file():
     """The manifest a launcher baked in, if we were launched by one."""
     raw = os.environ.get(WORLD_FILE_ENV)

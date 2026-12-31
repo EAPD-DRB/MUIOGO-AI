@@ -1,6 +1,6 @@
 ---
 name: og-clews-linked-run
-description: "Runs coupled OG-CLEWS analyses through the OG-CLEWS link (oglink), feeding a country's CLEWs energy scenarios into its OG-Core macroeconomic model, and reports the economy-wide results. Use when asked what an energy, climate or CLEWs policy does to GDP, welfare or revenue, to couple the two models, or to run a named linkage experiment or channel (energy price, carbon, health, investment, demand)."
+description: "Joins a country's CLEWs case and its OG-Core economic model with the OG-CLEWS link (oglink): checks if the two can run together, makes the joint baseline, and runs scenarios in both until they agree. Use when asked what an energy, climate, land or water policy does to GDP, households or the budget, what an economic reform does to the energy system, to couple the two models, or to connect or calibrate them to each other."
 ---
 
 # Run coupled OG-CLEWS analyses
@@ -9,8 +9,7 @@ The link (`oglink`) is part of MUIOGO: it lives in `<workspace>/MUIOGO/oglink` a
 MUIOGO's own Python, exactly as MUIOGO's app runs it, so the app and the assistant use one copy.
 It is deliberately ogcore-free: it never imports the macro model, it **subprocesses the OG
 model's own interpreter**. So two environments are in play and must stay separate: MUIOGO's
-(which runs the link) and each OG country model's. The link is developed in ogclews-link and
-released into MUIOGO; `MUIOGO/oglink/SYNCED_FROM` names the release.
+(which runs the link) and each OG country model's. A change to the link is a pull request in MUIOGO.
 
 ## Which world
 
@@ -48,13 +47,8 @@ industry. The list says so for each model:
 [x] og-phl  ogphl  0.1.1  calib=ogphl_multi_industry_parameters.json  couplable=1
 ```
 
-`couplable=1` means the energy channels can act. `couplable=0` with
-
-```
-single-industry calibration -- no electricity industry; energy channels skip
-```
-
-means they would silently do nothing. A country repo that ships a multi-industry
+`couplable=1` means the two can be joined. With one industry the link refuses to run: a power plan cannot reach
+an electricity industry that is not there. A country repo that ships a multi-industry
 parameter file (OG-PHL and OG-ETH do) is picked up automatically; one that does not is
 single-industry. Never assume either way: read the flag.
 
@@ -62,134 +56,145 @@ Also read the qualifiers, not just the flag. A model can be couplable and still
 approximate: a consumption good that is only partly electricity is reported as DILUTED,
 meaning the demand-side wedge is a proxy. Pass that caveat on when you report results.
 
-If it really is `couplable=0`, say so plainly rather than running anyway:
-
-> The installed OG model is a single-industry calibration, so the energy channels
-> would silently skip. A coupled energy-price run needs the multi-industry
-> calibration. Shall I check whether one exists, or set one up?
+If it really is `couplable=0`, say so plainly: the installed OG model has one industry, so it cannot be joined to
+CLEWs until there is a calibration with several.
 
 Whether a real multi-industry calibration exists, and how to build one, is
 `og-multi-industry-calibration`; running it is `og-run`.
 
-## What you can run
+## The three steps
 
 ```bash
-muiogo-ai link list          # the named experiments
-muiogo-ai link channels      # the transmission channels and their direction
+muiogo-ai link preflight --case <case> --base <base run> --policy <policy run>
+muiogo-ai link connect   --case <case> --base <base run> --policies <policy run>
+muiogo-ai link simulate  --case <case>_linked --clews <policy run>_LINKED
 ```
 
-Experiments compose channels into a question. The ones that ship:
+`muiogo-ai link` fills in the country, the solved economy, the folders and the server, and prints what it
+filled in. Anything you type yourself wins. `--help` after a command shows the link's own help. Afterwards:
 
-| Experiment | The question it answers |
+```bash
+muiogo-ai link scenarios          # every scenario that was run, and a page that sets up to four side by side
+muiogo-ai link results "<name>"   # the figures and tables of one
+```
+
+### 1. preflight: can the two run together?
+
+Ten seconds, solves nothing, safe to run at any time. It says which of the nine connections work, whether the two
+models describe the same country, and what to do next, with the command. It writes `preflight.html`: show that
+page to the user. (The page has eight lines, because demand of homes and of industries share one.)
+
+- **Not ready**: it lists each problem with its fix. Fix those first; no command runs without them.
+- **Far apart** (one model's sector grows much more than the other's): the run works and the answer for that
+  sector is weaker. Say so in the result. Do not change a calibration to close a gap unless the user asks.
+- Electricity gaps matter for an energy plan. Gaps in farming matter for a land or food plan.
+
+### 2. connect: once for a country
+
+It makes a copy of the case, `<case>_linked`, in which both models use one price of equipment and one past. The
+user's own case does not change. It solves CLEWS once or twice for the base run and once for each policy. Do it
+again only when the OG baseline or the CLEWs base run changes, under another `--name`: it never writes over a
+linked case, because that case holds people's policies.
+
+New policies are made **in the linked case**, with `muiogo-scenarios`. `link scenarios` says from which case and for which
+economy each linked case was made. A case that ends in `_loop` is the link's own working copy: leave it alone.
+
+### 3. simulate: every scenario
+
+| The question | What to give |
 |---|---|
-| `coupled` | the full soft-link: the CLEWS electricity price as a cost push plus a recycled household wedge, public investment, and health into OG; a $50/tCO2 carbon penalty emitted on the CLEWS side only; OG's discount rate and energy demand emitted back |
-| `energy_price` | the demand-response channel at the country's real electricity price |
-| `energy_price_tfp` | a controlled price rise via the electricity industry's productivity |
-| `energy_cost_push` | the same rise as an inter-industry cost-push |
-| `energy_full` | cost-push plus a recycled final-good wedge, both halves together |
-| `clean_incidence` | who bears the electricity price — distributional incidence, revenue recycled |
-| `carbon` | a carbon price as a shared lever: OG consumption tax and CLEWS emissions penalty |
-| `health` | cleaner or dirtier air, source by source, from CLEWS PM2.5 emissions, into deaths and illness by year |
-| `investment` | grid and transmission capex into public investment and public capital |
-| `capital_intensity` | a permanent rise in the energy industry's capital share |
-| `energy_capex` | a generation buildout financed by an investment tax credit |
-| `demand`, `discount_rate`, `forward` | the OG→CLEWS direction in isolation, for testing the emit path |
+| An energy, land or water policy | `--clews <run or scenario of the linked case>` |
+| An economic reform | `--og <OUTPUT_REFORM folder>`: solve it first with `og-run`, against the same OG baseline |
+| Both together | both |
+| Who pays the extra cost | `--budget-pays "electricity in homes=50"`, and `--budget-money` for where the budget finds it |
+| A carbon price in CLEWs | `--carbon-money`: who gets the money. The run stops without it |
+| What each connection adds | `--each-channel`: a few more solves of the economy |
+| The same scenario again, or a variation | `--from "<name>"`, plus what changes. `link scenarios` lists the names |
 
-Channels carry a direction — `clews->og` for a signal entering the economy,
-`og->clews` for one returning to the energy system. The `og->clews` emitters run
-*after* the reform solve, because they need its equilibrium. Until the link re-solves the
-CLEWs side with what it emits (`STATUS.md` says a multi-pass run still degrades to one
-pass), the emitted artifacts (carbon penalty, discount rate, energy demand) bind nothing in
-this run; they matter only if a second CLEWs solve consumes them. So never describe an
-emit-only lever as part of the macro result: `coupled`'s carbon penalty is CLEWs-side
-only, and the macro headline contains no carbon-tax effect unless the OG-side tax channel
-was included.
+Run it with `--dry-run` first: it says in words what the plan changes, what it costs, what electricity is made from with it
+and without it, what is missing, and how long the last run took here. It solves nothing. Show that to the user, then ask for the go.
+Read the electricity line against the plan's name: a "phase-out by 2040" can leave coal in 2040, or burn more of it before.
 
-## Running one
+The two models are then solved in turn. It stops when no demand differs by more than 1% (`--close-enough`), or
+after six rounds (`--rounds`). `loop.html` shows the progress and refreshes by itself: give the user its path at
+the start.
 
-```bash
-muiogo-ai link baselines
-muiogo-ai link run coupled --case <case> --base <base run> --reform <reform run>
-```
+**How long.** Each round solves CLEWs once and the economy once, and most scenarios need two to four rounds. The dry run says
+how long the last one took on this machine. Propose the command with its duration and wait for the go.
 
-`link run` takes names, not paths. It finds:
-- the two CLEWs runs in this installation, and refuses with the list of solved runs if one
-  has no results yet;
-- the OG model (the only one installed, or `--country og-phl`);
-- a **solved OG baseline** for it: the newest multi-industry one among the country's
-  official example output and MUIOGO's OG runs (`link baselines` lists them, best first).
-  The link then uses that model exactly as its owner built it and solves only the reform.
-  If none exists, it says so: solve the country's multi-industry example first (`og-run`),
-  or pass `--og-baseline none` to let the link build a baseline from the country's files,
-  which replaces the country's calibrated population with its own download; say so if you do.
+**Workers.** The default is 7 processes. Never pass `--workers 1`.
 
-Results go to `<workspace>/link-runs/<experiment>/`. Options: `--og-baseline <folder>` to
-use a specific solved run, `--out`, `--workers`; anything after `--` goes to the link
-unchanged (for example `-- --params my-settings.json`).
+**Which OG-Core.** `uv sync` or `uv run` in the country repo can replace its OG-Core. The run prints the versions
+it used; check them before you report.
 
-- Settings (for example where the country's air pollution comes from, or the health
-  phase-in) are changed without flags: put only what changes in `oglinkParams.json` in the
-  CLEWs run folder, or pass `--params <file>`. Defaults and descriptions are in the link's
-  `oglink/data/oglink_default_parameters.json`.
+## The solved economy
 
-Country definitions beyond the packaged ones go in a countries file (see the link's
-`oglink_countries.example.json`), passed with `-- --countries <file>`.
+`preflight` and `connect` need a solved OG baseline with several industries. `muiogo-ai link baselines` lists them.
+The newest one made by the country's own example or on MUIOGO's OG page is used by itself, and a linked case keeps the one it was
+linked to; a baseline from your own script has to be named with `--og-baseline <folder>`. With none, solve the country's multi-industry example first (`og-run`).
 
-Before solving, the run prints what it will use and stops on a problem: the OG model and
-where it was found, the settings each layer changed, and for the health channel the
-change in outdoor air by source. Read those lines.
-
-**Workers.** The command line defaults to 7 workers, so the command above runs in
-parallel. Never pass `--workers 1`. A driver that builds `runtime.RunnerConfig` itself is
-different: `num_workers` defaults to 1 there, and the link then creates no worker pool at
-all, so the whole solve runs on one core with no warning. Pass `num_workers=7` (or
-`min(7, cores - 2)`) in any such driver.
-
-**Know which ogcore the OG side runs.** `uv sync` or `uv run` in the country repo silently
-replaces a locally built ogcore with the lockfile's release. If the run depends on an
-unreleased fix, check `import ogcore; print(ogcore.__version__, ogcore.__file__)` with the
-registered interpreter before the run, and invoke it directly (`.venv/bin/python`, on Windows
-`.venv\Scripts\python.exe`), never through `uv run`.
-
-Both CLEWs runs must be **solved before you start** — the link consumes their
-results, it does not run them. Solve them with `muiogo-run` first and confirm
-each has results.
-
-**A coupled run is a long computation:** a full OG transition solve for the reform, plus the
-baseline when no solved one is given. This is an approval gate: propose the command and an
-expected duration (from a previous run of this model on this machine, if there is one), and
-launch it only after the user's explicit go.
+The first solve can print `nan` for a few minutes: the first starting guess failed and the next one is tried. Let
+it go on. It has failed only when the run stops with an error. "Failed to retrieve population data from UN" is no failure either: the
+model reads the same data from an archive on GitHub.
 
 ## Reading the outcome
 
-The run writes into `<workspace>/link-runs/<experiment>/`: `macro_table.csv` (the economy, base against
-reform), `oglink_manifest.json` (every input, the settings used and which code ran),
-`clews_inputs/` (what goes back to CLEWs) and the reform's OG output. When interpreting:
+Results are in `<workspace>/link-runs/scenarios/<name>/`:
 
-- **Say which channel produced the effect.** "Higher electricity prices reduce
-  household consumption" is only meaningful with the transmission named — a TFP
-  channel and a cost-push channel give different answers to the same price rise,
-  by design.
-- **Check it ran in parallel before judging convergence.** A single-threaded run looks
-  like slow convergence in the log. The GE loop can also plateau: it has been seen to
-  repeat an identical error vector for a dozen or more iterations before stepping down.
-  Identical consecutive vectors are not by themselves a stall; judge convergence by
-  whether the maximum error falls over a long window.
-- **Check the channels did not skip.** A single-industry model silently skips the
-  energy channels; if the macro effect is suspiciously near zero, verify
-  `couplable` rather than reporting "no effect".
+| File | What it holds |
+|---|---|
+| `results.html` | **start here**: the main results, then what each connection sent and what came of it. Show it to the user |
+| `results.csv`, `figures/` | the same numbers, and each figure as a file for a report |
+| `scenario.json` | everything needed to repeat the scenario, and the answer |
+| `loop.html` | the rounds, and how close the two models are |
+| `round<last>/coupled/macro_table.csv` | the economy model's own table. Its GDP is at each year's own prices: quote GDP from `results.csv` |
+| `round<last>/clews/csv` | the CLEWs plan that goes with it |
+| `round<last>/coupled/oglink_manifest.json` | every input, every connection, the versions |
+| `each_channel/each_channel.csv` | what each connection adds, by year |
+
+To compare scenarios, use `muiogo-ai link scenarios` and show its `scenarios.html`; `scenarios.csv` beside it has one row
+for each scenario and result. Do not draw these figures again by hand. The final CLEWs plan is also a run of the linked
+case in MUIOGO, with the scenario's name. It is an answer: do not use it as the policy of another scenario.
+
+A scenario travels with its linked case: whoever gets the case (MUIOGO's export) sees it in their own list and can run
+it again by name.
+
+Use the two results of the **last round together**. The policy run in the linked case is the plan *before* the
+economy reacted. When interpreting:
+
+- **Did they agree?** The end of the run says so, and `scenario.json` has it under `agreed`. If not, say how far
+  apart they were.
+- **Always a change from the baseline**, for a named year, never a forecast.
+- **Name a year before the debt rule, or give the rule's part.** From a set year on (2036 for the Philippines, shaded in the
+  figures) the economy changes public services every year to bring public debt back to its target, with the scenario and without it.
+  `results.html` says how much the scenario adds to that, in % of GDP. Less than a tenth of the change in GDP: later years stand, and
+  you give both numbers. More: they mostly show how the debt is paid, so lead with the last year before the rule. But check that the
+  plan has done its work by then. If it has cost little so far, GDP can be up in that year and down later: give both years.
+- **Three costs, one plan.** The preview gives the cost before the economy answers. *Extra cost of the plan* in the results is what the
+  same services cost more. The table in the log is the change in all spending, which is less, because people use less. Quote the second.
+- **Read the `[check]` lines** in the log: they name inputs that look wrong. Pass on those that touch the answer.
+- **Say which connection produced the effect.** `--each-channel` measures it. The meaning of each is in the link's
+  `docs/the-nine-connections.md`, with a picture of each to show the user.
+- **A connection that did nothing is named.** "Adds nothing in this scenario" is right for the carbon price when the
+  plan has none. For another one, find out why before you report.
+- **Know the limits** in `docs/connections.md`, "Known limits": homes react strongly to prices and firms do not. Homes spend a fixed
+  part of their budget on electricity, so their total bill hardly moves in the model: report the price and the use, not the bill.
 - **Direction matters.** A `clews->og` result is the economy responding to the
   energy system. An `og->clews` result is the energy system responding to the
   economy. Do not describe one as the other.
-- The link ships `VALIDATION.md` and `STATUS.md` in its checkout — read them
-  before making strong claims about what is validated.
-- **Is this run still current?** Before reporting from an existing run folder, compare its
-  date with the link's later fixes (its `STATUS.md`, any coordination notes, `git log` since
-  the run) and with later runs on newer calibrations. A run that predates a channel fix, or
-  that a newer run supersedes, is history: say so rather than reporting it as the answer.
-- **Tabulate from the run's own outputs:** its `macro_table.csv` and manifest, not the
-  `OUTPUT_BASELINE` / `OUTPUT_REFORM` layout `og-scenario-report` expects. For multi-industry
-  consumption quote `p_tilde·C`, not raw `C`.
+- **Is this run still current?** `scenario.json` has the version of the link under `started_from`, `versions`. If
+  `git -C <workspace>/MUIOGO log --oneline <version>..HEAD -- oglink/oglink` lists anything, the link has changed since. Then run
+  the scenario again with `--from "<name>"` before you report it, or before you compare it with a new one: it takes minutes, and it
+  says at the end if the answer is the same. A run on an older calibration is history: say so.
+- **Tabulate from the run's own outputs**, not the `OUTPUT_BASELINE` / `OUTPUT_REFORM` layout that
+  `og-scenario-report` expects. For multi-industry consumption quote `p_tilde·C`, not raw `C`.
+
+## One pass, without going back to CLEWs
+
+`muiogo-ai link run coupled --case <case> --base <run> --reform <run>` sends a plan to the economy once. It is quick,
+and good for a first look or for development. CLEWs does not answer, so do not call it a coupled result.
+`muiogo-ai link list` names the older experiments with one connection each (`energy_price`, `carbon`, `health` and
+others). They are for studying a mechanism.
 
 ## Handing off
 
@@ -214,11 +219,13 @@ Copy this and work through it:
 - [ ] couplable=1, and its qualifiers read. If couplable=0: find or build the multi-industry
       calibration (og-multi-industry-calibration), then register and check again.
 - [ ] Both CLEWs runs solved and holding results. If not: muiogo-run, then check again.
-- [ ] `muiogo-ai link baselines` shows a multi-industry baseline. If none: og-run solves the
-      country's multi-industry example (propose it with its expected duration).
-- [ ] Proposed to the user: command, expected duration. Launch only after the explicit go.
-- [ ] Results read with the channel and direction named, and emit-only levers kept out
-      of the macro headline.
+- [ ] A solved OG baseline with several industries. If none: og-run (propose it with its duration).
+- [ ] `link preflight` is not red. Its page shown to the user.
+- [ ] A linked case exists for this OG baseline. If not: `link connect`, after the go.
+- [ ] `link simulate --dry-run` shown to the user, with the expected duration. Launch only after the explicit go.
+- [ ] The run says the two models agree, or the report says how far apart they are.
+- [ ] `results.html` shown to the user.
+- [ ] Results read from the last round of both models, as a change from the baseline.
 ```
 
 ## Approval gates
