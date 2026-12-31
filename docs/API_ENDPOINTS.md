@@ -1,13 +1,10 @@
-# MUIOGO API — observed endpoint reference
+# MUIOGO's web addresses
 
-Status: living document. Everything in "Verified" was exercised headless against
-MUIOGO @ `3db8b816` (2026-07-27) with a plain HTTP client and no GUI; payload
-shapes are copied from working calls. Endpoints under "Present, not yet
-exercised" were read in the route code but not driven.
+What each one expects and returns, learned by using them without a browser. The client in `client/`
+uses these. MUIOGO's version is the one in `scripts/MUIOGO_PIN`.
 
-Base URL: `http://127.0.0.1:5002` (port from `PORT` env; server started with
-`<root>/.venv/bin/python API/app.py` — no browser opens; MUIOGO's start.sh is
-what opens the browser).
+Base address: `http://127.0.0.1:5102` in an installation, `http://127.0.0.1:5002` for a MUIOGO of your own
+(the `PORT` setting). `<root>/.venv/bin/python API/app.py` starts it without opening a browser.
 
 ## Session model
 
@@ -21,7 +18,7 @@ what opens the browser).
   `deleteCase`, `downloadCSVFile`, `downloadResultsFile` (and other download
   routes by the same pattern).
 
-## Verified endpoints
+## Cases and runs
 
 | Endpoint | Method | Payload / params | Returns |
 |---|---|---|---|
@@ -35,31 +32,34 @@ what opens the browser).
 | `/getResultCSV` | POST | `{"casename", "caserunname"}` | list of result CSV names |
 | `/downloadCSVFile` | GET | `?caserunname=<run>&file=<name>.csv` (session-gated) | CSV bytes |
 | `/downloadResultsFile` | GET | `?caserunname=<run>` (session-gated) | raw `results.txt` |
+| `/createCaseRun` | POST | `{"casename", "caserunname", "data"}` (see `create_run` in `client.py`) | message |
+| `/validateInputs` | POST | `{"casename", "caserunname"}` | the input checks, as text |
+| `/batchRun` | POST | `{"modelname", "cases": [runs]}` | time and logs, no status per run |
 
 ### `/run` semantics (important)
 
-- **Synchronous**: the request blocks until the solver finishes (demo case:
-  ~1–4 s with CBC). Client timeouts must allow for real model sizes.
+- **Synchronous**: the request blocks until the solver finishes: about a second for
+  the demo case, minutes for a country. The client waits as long as it takes.
 - **HTTP status is not the run status**: solver failures still return 200.
   The JSON body's `status_code` (`"success"`/`"error"`) is the real signal;
   `timer` carries the solver's result line, `glpk_message`/`cbc_message` the
   solver stdout.
 - **Solver choice**: `"cbc"` is the GUI default and works — it preprocesses
   `data.txt` → `data_processed.txt`, builds `lp.lp` with glpsol `--check`,
-  solves with CBC. `"glpk"` is broken at `3db8b816`: that branch skips
-  preprocessing and feeds raw `data.txt` to the preprocessed model
-  (`model.v.5.4.txt`), which fails on `MODEperTECHNOLOGY` (upstream fix filed
-  from this work).
+  solves with CBC. `"glpk"` does not work (checked on 31 December 2026):
+  it gives the unprocessed `data.txt` to a model that needs
+  the processed one, and stops with "no value for MODExTECHNOLOGYperFUELout".
+  MUIOGO#468 is closed, but the demo case still fails this way.
 - Re-running deletes the run's previous results first.
+- `/batchRun` solves with CBC, several runs at a time, as many as the computer's
+  cores and memory allow (`MUIOGO_BATCH_WORKERS` overrides). It gives no status for
+  each run, so look for each run's results.
+- Both rebuild the solver's input only when the model or its data changed; the log
+  says `reused` or `rebuilt`.
 
-### Solver prerequisites
+MUIOGO's installer sets up the two solver programs (`glpsol` and `cbc`), and MUIOGO finds them by itself.
 
-`glpsol` and `cbc` binaries must be resolvable (env var, PATH, or platform
-standard locations — see MUIOGO `docs/ARCHITECTURE.md`). On macOS:
-`brew install glpk cbc`. Resolution happens per request; no server restart
-needed after installing.
-
-## The /ogc layer: MUIOGO's own model registry (verified 2026-07-28)
+## Economy models (`/ogc`)
 
 MUIOGO already tracks which OG country models are installed, so tooling should
 read and write that registry rather than keeping its own list.
@@ -81,27 +81,19 @@ Two things that will bite:
   (`<og-state>/og_calibrations_installed.json`) appears only once the job
   finishes. Poll `getInstallStatus`, or re-read the registry, rather than
   checking straight after the call.
-- **Updating a locally-registered model takes three calls, not one**
-  (verified 2026-09-03, updating OG-PHL). `refreshCalibration` with
-  `check_only: false` refuses any record whose `source_type` is `local_path`
-  ("update that clone yourself, then refresh"), and every model that
-  `install.sh` sets up is registered that way. With `check_only: true` it
-  fetches, compares HEAD to the upstream, and rewrites `install_state` and
-  `last_checked_at`, but it leaves `commit_sha` at the old value even after the
-  clone has been pulled. The working sequence is: `git pull --ff-only` in the
-  clone; `uv sync --extra dev` there (the flag the installer itself uses, a
-  plain `uv sync` strips the dev tools); then `registerLocalCalibration` again
-  with `run_uv_sync: false`, which re-verifies the import and refreshes
-  `commit_sha`, `install_id` and `last_updated_at`. A one-call update for
-  `local_path` records, or at least a `refreshCalibration` that records the
-  new HEAD, is a fix to propose upstream.
+- **Updating a model.** `/ogc/refreshCalibration` with `{"country_id": "PHL"}` only
+  checks, and says in `updatable` if MUIOGO may update it. With
+  `"check_only": false` it updates: it pulls the newest version and brings the
+  model's Python up to date, as a job like an install. It refuses a folder with
+  local changes, or on a branch that follows no remote one, and says why in
+  `update_blocked_reason`.
 
 The registry's location comes from `MUIOGO_OG_DATA_DIR` (default
 `~/.muiogo/og-state`), and models from `MUIOGO_OG_MODELS_DIR` (default
 `~/.muiogo/og-models`). A server started without those pointed at the right
 place will not see models registered elsewhere.
 
-## The /clews layer: CLEWs country installs (at the pin since 0838017d)
+## Energy models from a country's repository (`/clews`)
 
 The CLEWs twin of `/ogc`: where `/ogc` installs code (an OG model repo with its
 own venv), `/clews` installs data — case archives from a country repository,
@@ -133,26 +125,7 @@ There is deliberately no unregister and no overwrite: the installed list follows
 the disk (remove a case with `/deleteCase`), and replacing a case is a
 deliberate delete + reinstall.
 
-## Present, not yet exercised
+## The link (`/oglink`)
 
-From `API/Routes/` at the same commit — payloads unverified:
-
-- Case data: `/getDesc`, `/getParamFile`, `/saveParamFile`, `/updateData`,
-  `/saveCase`, `/saveScOrder`, `/getResultData`, `/resultsExists`,
-  `/prepareCSV`, `/downloadCSV`, `/importTemplate`
-- Runs: `/createCaseRun`, `/updateCaseRun`, `/deleteCaseRun`,
-  `/deleteScenarioCaseRuns`, `/cleanUp`,
-  `/validateInputs`, `/readDataFile`, `/readModelFile`, `/readLogFile`,
-  `/saveView`, `/updateViews`, `/downloadDataFile`, `/downloadFile`
-- OG-Core (`/ogc/*`): `/getCalibrationCatalog`, `/getInstalledCalibrations`,
-  `/checkCalibration`, `/installCalibration`, `/registerLocalCalibration`
-- Upload & S3 sync routes.
-
-`/batchRun` is exercised by `muiogo-ai batch` (CBC only): since MUIOGO
-0838017d it solves the runs in parallel — as many at a time as the machine's
-cores and memory allow, `MUIOGO_BATCH_WORKERS` overrides — and rebuilds the
-solver input only when the model or data changed (the log says `reused` or
-`rebuilt`). Results are byte-identical to sequential solves.
-
-Next to exercise (Phase-1 scenarios work): `/createCaseRun`, `/updateData`,
-`/readLogFile`.
+MUIOGO's link pages use these. The skills use `muiogo-ai link` instead, which runs the same code. They are
+described in MUIOGO: `API/Routes/OGLink/` and `oglink/README.md`.

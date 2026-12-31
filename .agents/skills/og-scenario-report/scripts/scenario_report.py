@@ -223,7 +223,7 @@ def main() -> int:
     if missing:
         L.append(f"\n*Variables not found in these pickles (skipped): {sorted(set(missing))}*")
 
-    with open(a.out, "w") as f:
+    with open(a.out, "w", encoding="utf-8") as f:
         f.write("\n".join(L) + "\n")
     print(f"wrote {a.out}" + (f" (missing keys: {sorted(set(missing))})" if missing else ""))
     return 0

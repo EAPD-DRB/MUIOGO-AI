@@ -22,6 +22,8 @@ import platform
 import subprocess
 from pathlib import Path
 
+from muiogo_client import workspace
+
 RECORD_NAME = "RUN.json"
 SCHEMA_VERSION = 1
 
@@ -202,7 +204,7 @@ def consistency(data_storage, case, runs):
     if drifted:
         warnings.append(
             "results changed since they were recorded for "
-            + ", ".join(drifted) + " — re-solve, or `muiogo verify` to see what moved"
+            + ", ".join(drifted) + f" — re-solve, or `{workspace.command_name()} verify` to see what moved"
         )
     if unrecorded:
         warnings.append(

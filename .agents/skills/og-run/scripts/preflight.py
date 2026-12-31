@@ -186,7 +186,13 @@ def check_installer_record(repo: str, rep: Report,
         except OSError:
             continue
         text = re.sub(r"\x1b\[[0-9;]*m", "", text)
-        cloned_here = f"Cloning into '{target}'" in text
+        # git's own "Cloning into '<path>'" line (macOS, Linux), or the installer's
+        # "Will clone <url> into <path>." line (Windows PowerShell's transcript keeps the
+        # installer's own messages but not git's); paths compared as the system compares them.
+        named = re.findall(r"Cloning into '(.+?)'", text) + \
+            re.findall(r"Will clone \S+(?: \(branch: [^)]*\))? into (.+?)\.\s*$", text, re.M)
+        cloned_here = any(os.path.normcase(real(n.strip())) == os.path.normcase(target)
+                          for n in named)
         name = os.path.basename(target)
         # The summary line can be missing: the installer tees its output into the
         # log, and the tail is sometimes lost at exit. The per-repo PASS line is

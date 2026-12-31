@@ -50,6 +50,14 @@ Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/PSLmod
 powershell -ExecutionPolicy Bypass -File .\install.ps1 -Repo <key> -Dest . -Yes
 ```
 
+On Windows the installer can report that the model failed its import check when it did not: on a
+machine's first run, matplotlib prints a harmless note ("building the font cache") and Windows
+PowerShell treats it as an error. Check it yourself before doing anything else:
+`<copy>\.venv\Scripts\python.exe -c "import <package>"` (for example `ogphl`). If that works, the
+install is complete; say so, and do not reinstall.
+
+On Windows the installer takes one model per call (`-Repo og-phl`, then `-Repo og-eth`).
+
 The installer clones the repo, runs `uv sync --extra dev` and checks the import. It writes its log
 (`.install-<time>.log`) beside the installer script, so download it into the parent folder: the log
 then sits beside the copy, where the check before a run finds it. Use a new folder for
@@ -58,8 +66,9 @@ every commit; never install over a checkout that holds someone's work.
 The installer names the package from the last part of the URL (lowercased, hyphens dropped) and
 checks that it imports, so install from a clone whose folder is named like the repo (`OG-<XXX>`),
 not from a worktree or a folder such as `OG-<XXX>-demo`, which installs but fails the import check.
-A copy is tied to the commit it cloned: when the branch moves, install the new commit into a new
-folder rather than pulling inside the copy.
+A copy is tied to the commit it cloned. To test or report on a new commit, install it into a new
+folder. To bring a working copy up to date, run the installer again from the same parent folder: it
+updates the copy with a fast-forward pull.
 
 ## Check before a run
 
@@ -139,6 +148,9 @@ Things that bite in a session with no one at the keyboard:
   differs from the lockfile, `uv run` silently swaps it; use `.venv/bin/python` and check
   `ogcore.__version__, ogcore.__file__` first.
 
+Run the models outside the sandbox, if your commands run in one (Codex's do): they use several
+processes that talk to each other over local connections. Ask for permission when you start a run.
+
 For a long run, start it in the background with output to a log, and monitor rather than
 relaunching:
 
@@ -171,8 +183,8 @@ scenario is a new script.
 
 1. **Where.** If the environment names a place for scenarios (a workspace skill such as MUIOGO-AI's
    muiogo-workspace), use it; otherwise a folder of its own beside the installed copies, not inside
-   one: `<parent folder>/og-runs/<OG-XXX>/<scenario>/`. A scenario inside a copy makes the copy look
-   changed and is left behind when a new version is installed. The user may keep theirs anywhere.
+   one: `<parent folder>/runs/<OG-XXX>/<scenario>/`, so updating or reinstalling a model never
+   touches it. The user may keep theirs anywhere.
 2. **Copy** the example (the multi-industry one for coupled work) to `run_<scenario>.py` and change
    only what the scenario needs: the reform's parameters, or the baseline's when the question is
    about starting conditions. Keep the structure (worker pool, parameter loading, runner).

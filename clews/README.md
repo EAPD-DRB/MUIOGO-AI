@@ -1,24 +1,16 @@
-# CLEWs country catalog and manifests
+# Countries with an energy model
 
-The CLEWs side of country installation, mirroring how OG models solve it.
+What the installer reads to install a country's CLEWs case (`--country`, `--clews`, `--case`):
 
-- `clews-repos.json` — the catalog: which repos ship portable MUIO cases
-  (the CLEWs analogue of the OG installer's `repos.json`).
-- `countries/<ISO3>.json` — one manifest per country: its cases (with roles
-  and a recommended default), where the archives live, checksums, and its OG
-  counterpart. These **overlay manifests** now serve only the installer's
-  legacy path (a pinned MUIOGO older than the `/clews` install layer). A
-  current MUIOGO reads a country repo directly — its `clews-country.json` if
-  it has one, otherwise the repo's contents (a folder with a `SHA256SUMS` and
-  MUIO archives is a version) — so nothing here has to be kept in step with
-  the repos. MUIOGO's own register of repos is `scripts/clews-repos.json` in
-  the MUIOGO repository; the copy here is the legacy path's.
+- `clews-repos.json`: the repositories that publish cases.
+- `countries/<ISO3>.json`: for each country, the one case to install, where its archive is, its checksum file,
+  and the economy model that goes with it.
 
-**Matching**: ISO3 is the join key everywhere. The OG installer derives
-`PHL` from `OG-PHL`; a CLEWs manifest declares `iso3: PHL`; the composed
-installer's `--country PHL` resolves both sides plus link registration from
-that one key. Nobody maintains a central mapping table.
+The installer downloads that case, checks it against the published checksum, and gives it to MUIOGO the way
+"Restore" on MUIOGO's page does. **To move a country to a newer case, change its file here.**
 
-Used by `scripts/install.sh` (`--clews`, `--country`, `--case`). Cases are
-installed into MUIOGO headless through its own `/uploadCase` HTTP endpoint —
-the same validated path the GUI's restore uses.
+MUIOGO's own page for installing CLEWs countries (`muiogo-ai clews ...`) does not read these files. It reads
+the country's repository and offers every version in it.
+
+The three-letter country code joins everything: `--country PHL` finds `OG-PHL` in OG-Core's list and
+`countries/PHL.json` here.

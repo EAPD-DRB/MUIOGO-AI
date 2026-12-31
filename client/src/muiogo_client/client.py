@@ -1,8 +1,7 @@
 """HTTP client for the MUIOGO Flask API.
 
-Mechanical only: request shapes, session cookie, file downloads. Every method
-mirrors an endpoint observed working against MUIOGO @ 3db8b816 (see
-docs/API_ENDPOINTS.md). No analysis, no judgment.
+Mechanical only: request shapes, session cookie, file downloads. What each
+address expects and returns is in docs/API_ENDPOINTS.md. No analysis, no judgment.
 
 Session model: MUIOGO keeps the selected case in a server-side Flask session
 ('osycase') keyed by cookie. List/run/generate endpoints take the case name
@@ -50,8 +49,10 @@ class MuiogoClient:
             raise self._explain(r, path)
         return r
 
-    def _post_json(self, path, payload):
-        r = self._http.post(f"{self.base_url}{path}", json=payload, timeout=self.timeout)
+    def _post_json(self, path, payload, wait=False):
+        """`wait`: the answer comes when a solve ends, however long that takes."""
+        r = self._http.post(f"{self.base_url}{path}", json=payload,
+                            timeout=(self.timeout, None) if wait else self.timeout)
         if not r.ok:
             raise self._explain(r, path)
         body = r.json()
@@ -104,7 +105,7 @@ class MuiogoClient:
         """
         if generate:
             self.generate_datafile(case, run)
-        body = self._post_json("/run", {"casename": case, "caserunname": run, "solver": solver})
+        body = self._post_json("/run", {"casename": case, "caserunname": run, "solver": solver}, wait=True)
         status = (body or {}).get("status_code")
         if status != "success":
             detail = (body.get("timer") or "").strip() or f"solver status: {status}"
@@ -121,7 +122,7 @@ class MuiogoClient:
 
     def batch_run(self, case, runs):
         """Generate + solve several runs in one request. Server-side solver is CBC."""
-        return self._post_json("/batchRun", {"modelname": case, "cases": list(runs)})
+        return self._post_json("/batchRun", {"modelname": case, "cases": list(runs)}, wait=True)
 
     def server_log(self):
         """MUIOGO's process-wide runtime log.
@@ -149,8 +150,7 @@ class MuiogoClient:
     # A case defines named SCENARIOS (parameter overlays, in genData.json's
     # 'osy-scenarios'). A RUN ("case run") is a named combination that activates
     # a subset of them; the set lives in view/resData.json. Solving a run merges
-    # the active overlays onto the base scenario. Verified against MUIOGO
-    # 3db8b816 on the CLEWs Demo case.
+    # the active overlays onto the base scenario.
 
     def describe_case(self, case):
         """Free-text description of a case."""

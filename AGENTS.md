@@ -1,8 +1,8 @@
 # MUIOGO-AI conventions
 
-Research repo: agent skills to run MUIOGO (the OG-CLEWS modelling interface)
-headless. Read `docs/SCOPE.md` before starting any substantive work — it defines
-the architecture, the skill inventory, and the current phase.
+Agent skills, a command line and an installer to run MUIOGO (the OG-CLEWS modelling
+app) without its pages. Read `docs/HOW_IT_WORKS.md` before changing anything here: it
+says how the parts fit together and where each one is edited.
 
 ## Hard rules
 
@@ -12,8 +12,10 @@ the architecture, the skill inventory, and the current phase.
   in `docs/` and propose the fix upstream in MUIOGO; do not work around it by
   importing code.
 - **MUIOGO is a pinned dependency.** Install and run it via
-  `scripts/install.sh` (pin in `scripts/MUIOGO_PIN`). Bump the pin
-  deliberately, in its own commit, after checking the run still passes.
+  `scripts/install.sh` (pin in `scripts/MUIOGO_PIN`). Every installation follows
+  the pin, so a change in MUIOGO reaches users only when it moves. Move it in its
+  own commit, after checking an installation with it.
+- **The link is MUIOGO's.** It lives in MUIOGO's `oglink/` folder; change it there.
 - **Upstreaming is deliberate.** Changes MUIOGO itself needs (e.g. headless
   server flags) are developed there under its rules (issue first, feature
   branch, PR), not carried as patches here.
@@ -54,8 +56,8 @@ this section wins.
   lives here so skills stay small; no analysis or judgment in the client.
 - `experiments/` — dated subdirectories (`YYYY-MM-topic/`), each with a short
   README stating the question and the answer once known.
-- `docs/` — scope and design notes; update `docs/SCOPE.md` status lines when a
-  phase item lands.
+- `docs/` — how it works, how to use the skills, and what was learned about
+  MUIOGO's web addresses and result files.
 
 ## Process
 
