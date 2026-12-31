@@ -1,8 +1,7 @@
-# MUIOGO on-disk results contract (observed)
+# Where a solve leaves its results
 
-What lands where when a case run solves. Observed against MUIOGO @ `3db8b816`
-(2026-07-27), CLEWs Demo case, CBC solver. Analysis skills should read these
-files (directly or via the download endpoints), never scrape the GUI.
+What lands where when a run is solved with CBC, shown with the CLEWs Demo case. Analysis skills read these
+files, directly or with `muiogo-ai results`, never the web pages.
 
 ## Layout
 
@@ -20,14 +19,15 @@ WebAPP/DataStorage/
             ├── data_processed.txt          # preprocessor output (CBC path)
             ├── lp.lp                       # LP file built by glpsol --check (CBC path)
             ├── results.txt                 # raw solver solution
-            └── csv/                        # parsed results, one CSV per variable (32 for demo)
+            ├── RUN.json                    # what made it: written by muiogo-ai, not by MUIOGO
+            └── csv/                        # parsed results, one CSV per variable (36 for the demo)
 ```
 
 ## Result CSVs
 
 - One file per OSeMOSYS output variable: `NewCapacity.csv`,
   `AnnualTechnologyEmission.csv`, `Demand.csv`, `RateOfActivity.csv`,
-  `TotalCapacityAnnual.csv`, ... (32 for the demo case).
+  `TotalCapacityAnnual.csv`, ... (36 for the demo case).
 - Long/tidy format. Header = dimension letters + variable name; one row per
   index combination. Examples observed:
   - `NewCapacity.csv`: `r,t,y,NewCapacity` → `RE1,MINCOA,2020,473.04`
@@ -46,21 +46,19 @@ WebAPP/DataStorage/
   signal.
 - Case names may contain spaces ("CLEWs Demo") — always quote/encode paths.
 
-## Stored results can predate the input data (verified 2026-07-28)
+## Stored results can be older than the input data
 
-Two findings that matter whenever you compare against results you did not
-generate:
+**The demo case ships old results.** Total CO2 over all years, in tonnes (checked on 31 December 2026):
 
-- **The demo case ships a stale CO2TAX result.** `res/CO2TAX/csv` as shipped
-  reports 600,590 tonnes cumulative CO2, but re-solving the same case with the
-  shipped input data gives **513,337** (objective 69,679.03), reproducibly and
-  identically in both the original case and a fresh copy. REF (730,895) and
-  RETRG (707,668) do reproduce. So the stored CO2TAX outputs were produced by
-  input data or a MUIOGO version that is no longer what the case contains.
-- **A re-solve writes fewer result variables than the shipped runs carry.**
-  Untouched shipped runs hold 44 CSVs; runs solved by current MUIOGO hold 32.
+| Run | As shipped | Solved again from the shipped input |
+|---|---|---|
+| REF | 775,571 | 730,895 |
+| CO2TAX | 600,590 | 513,337 |
+| RETRG | 750,563 | 707,668 |
 
-Consequence for tooling and skills: **treat stored results as unverified.** If a
-comparison matters, re-solve every run in it so all numbers come from the same
-input data and the same code. `muiogo compare` reads whatever is on disk and
-cannot tell how old it is.
+A shipped run has 44 result files and one that MUIOGO solves today has 36, so the number of files shows which
+is which.
+
+**Treat stored results as unverified.** When a comparison matters, solve every run in it again, so that all
+numbers come from the same input and the same code. `muiogo-ai compare` reads what is on disk, and warns about
+runs with no record of how they were made.
