@@ -167,6 +167,15 @@ class MuiogoServer:
         raise ServerError(f"server did not answer on {self.url} within {wait_seconds}s; "
                           f"see {log}")
 
+    @staticmethod
+    def _signal(pid, sig):
+        """Signal the server and the solver it may be running, which would otherwise go on alone.
+        Economy and coupled runs have a group of their own and are not touched."""
+        if os.getpgid(pid) == pid:          # start_detached made it the head of its group
+            os.killpg(pid, sig)
+        else:
+            os.kill(pid, sig)
+
     def stop_detached(self):
         """Stop the server recorded in the pidfile. Returns the pid, or None."""
         path = self.pidfile()
@@ -184,7 +193,7 @@ class MuiogoServer:
                 subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"],
                                capture_output=True, timeout=30)
             else:
-                os.kill(pid, signal.SIGTERM)
+                self._signal(pid, signal.SIGTERM)
         except (ProcessLookupError, OSError, subprocess.SubprocessError):
             path.unlink(missing_ok=True)
             return None
@@ -194,7 +203,7 @@ class MuiogoServer:
             time.sleep(0.5)
         if self.is_running() and os.name != "nt":
             try:
-                os.kill(pid, signal.SIGKILL)      # it ignored the polite request
+                self._signal(pid, signal.SIGKILL)      # it ignored the polite request
             except (ProcessLookupError, OSError):
                 pass
             for _ in range(10):
